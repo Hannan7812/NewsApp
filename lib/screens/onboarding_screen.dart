@@ -3,8 +3,9 @@ import 'package:newsapp/data/dummy_data.dart';
 
 class OnboardingScreen extends StatefulWidget {
   final Function(List<String>) onStart;
+  final Function()? onSignup;
 
-  const OnboardingScreen({super.key, required this.onStart});
+  const OnboardingScreen({super.key, required this.onStart, this.onSignup});
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();

@@ -149,7 +149,7 @@ class ArticleDetailScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  article.timestamp,
+                                  article.publicationDate,
                                   style: const TextStyle(
                                     fontSize: 11,
                                     color: Color(0xFF94A3B8),
@@ -160,9 +160,9 @@ class ArticleDetailScreen extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 24),
-                        // Summary
+                        // Content
                         Text(
-                          article.summary,
+                          article.content,
                           style: const TextStyle(
                             fontSize: 16,
                             color: Color(0xFF475569),
@@ -170,6 +170,98 @@ class ArticleDetailScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 32),
+                        // Article Insights Section
+                        if (article.insights != null) ...[
+                          const Text(
+                            'Article Insights',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF1A2B48),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          // Political Leaning Card
+                          _InsightCard(
+                            title: 'Political Leaning',
+                            value: article.insights.politicalLeaning,
+                            icon: Icons.balance,
+                            color: _getLeaningColor(article.insights.politicalLeaning),
+                          ),
+                          const SizedBox(height: 12),
+                          // Sentiment Card
+                          _InsightCard(
+                            title: 'Sentiment',
+                            value: article.insights.sentiment,
+                            icon: Icons.mood,
+                            color: _getSentimentColor(article.insights.sentiment),
+                          ),
+                          const SizedBox(height: 12),
+                          // Summary Card
+                          Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                              color: Colors.white,
+                            ),
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Summary',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF1A2B48),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  article.insights.summary,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFF64748B),
+                                    height: 1.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          // Outlet History Card
+                          Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                              color: Colors.white,
+                            ),
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Outlet History',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF1A2B48),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  article.insights.outletHistory,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFF64748B),
+                                    height: 1.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 32),
+                        ],
                         // Spectrum Section
                         if (article.spectrum != null) ...[
                           const Text(
@@ -293,3 +385,94 @@ class _SpectrumSection extends StatelessWidget {
     );
   }
 }
+
+Color _getLeaningColor(String leaning) {
+  switch (leaning.toLowerCase()) {
+    case 'left':
+      return Colors.blue;
+    case 'right':
+      return Colors.red;
+    case 'neutral':
+    default:
+      return Colors.grey;
+  }
+}
+
+Color _getSentimentColor(String sentiment) {
+  switch (sentiment.toLowerCase()) {
+    case 'optimistic':
+      return Colors.green;
+    case 'pessimistic':
+      return Colors.red;
+    case 'neutral':
+    default:
+      return Colors.grey;
+  }
+}
+
+class _InsightCard extends StatelessWidget {
+  final String title;
+  final String value;
+  final IconData icon;
+  final Color color;
+
+  const _InsightCard({
+    required this.title,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        color: Colors.white,
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color.withValues(alpha: 0.1),
+            ),
+            child: Icon(
+              icon,
+              color: color,
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF94A3B8),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A2B48),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+

@@ -193,7 +193,7 @@ class _BreakingNewsCard extends StatelessWidget {
                             size: 16, color: Color(0xFF64748B)),
                         const SizedBox(width: 6),
                         Text(
-                          article.timestamp,
+                          article.publicationDate,
                           style: const TextStyle(
                             fontSize: 12,
                             color: Color(0xFF64748B),
@@ -202,49 +202,9 @@ class _BreakingNewsCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    // Bias Distribution Bar
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'COVERAGE DISTRIBUTION',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF64748B),
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                flex: article.biasDistribution.left,
-                                child: Container(
-                                  height: 8,
-                                  color: Colors.blue,
-                                ),
-                              ),
-                              Expanded(
-                                flex: article.biasDistribution.center,
-                                child: Container(
-                                  height: 8,
-                                  color: Colors.grey[400],
-                                ),
-                              ),
-                              Expanded(
-                                flex: article.biasDistribution.right,
-                                child: Container(
-                                  height: 8,
-                                  color: Colors.red,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                    // Political Leaning Tag
+                    _PoliticalLeaningTag(
+                      leaning: article.insights.politicalLeaning,
                     ),
                   ],
                 ),
@@ -367,7 +327,7 @@ class _NewsCard extends StatelessWidget {
                             size: 12, color: Color(0xFF94A3B8)),
                         const SizedBox(width: 4),
                         Text(
-                          article.timestamp,
+                          article.publicationDate,
                           style: const TextStyle(
                             fontSize: 11,
                             color: Color(0xFF94A3B8),
@@ -385,3 +345,45 @@ class _NewsCard extends StatelessWidget {
     );
   }
 }
+
+class _PoliticalLeaningTag extends StatelessWidget {
+  final String leaning;
+
+  const _PoliticalLeaningTag({required this.leaning});
+
+  Color _getLeaningColor() {
+    switch (leaning.toLowerCase()) {
+      case 'left':
+        return const Color(0xFF3B82F6); // Blue
+      case 'right':
+        return const Color(0xFFEF4444); // Red
+      case 'neutral':
+      default:
+        return const Color(0xFF6B7280); // Gray
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        color: _getLeaningColor().withValues(alpha: 0.1),
+        border: Border.all(
+          color: _getLeaningColor().withValues(alpha: 0.3),
+          width: 1,
+        ),
+      ),
+      child: Text(
+        leaning,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: _getLeaningColor(),
+        ),
+      ),
+    );
+  }
+}
+

@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  final Function()? onEditPreferences;
+  final Function()? onLogout;
+
+  const SettingsScreen({
+    super.key,
+    this.onEditPreferences,
+    this.onLogout,
+  });
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -491,9 +498,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const SizedBox(height: 16),
                         const Divider(color: Color(0xFFE2E8F0)),
                         const SizedBox(height: 16),
+                        // Edit Preferences
+                        if (widget.onEditPreferences != null)
+                          InkWell(
+                            onTap: widget.onEditPreferences,
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: const Color(0xFFE0E7FF),
+                                  ),
+                                  child: const Icon(
+                                    Icons.category,
+                                    color: Color(0xFF4F46E5),
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                const Expanded(
+                                  child: Text(
+                                    'Edit Preferences',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: Color(0xFF1A2B48),
+                                    ),
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.chevron_right,
+                                  color: Color(0xFF94A3B8),
+                                  size: 20,
+                                ),
+                              ],
+                            ),
+                          ),
+                        if (widget.onEditPreferences != null)
+                          const SizedBox(height: 16),
+                        if (widget.onEditPreferences != null)
+                          const Divider(color: Color(0xFFE2E8F0)),
+                        if (widget.onEditPreferences != null)
+                          const SizedBox(height: 16),
                         // Logout
                         InkWell(
-                          onTap: () {},
+                          onTap: widget.onLogout,
                           child: Row(
                             children: [
                               Container(

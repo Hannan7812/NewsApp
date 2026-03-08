@@ -1,28 +1,48 @@
 class Article {
   final String id;
   final String headline;
-  final String summary;
+  final String content;
   final String imageUrl;
+  final String publicationDate;
   final String author;
-  final String timestamp;
-  final String thumbnail;
-  final String? badge;
-  final String? badgeType;
-  final BiasDistribution? biasDistribution;
-  final ArticleSpectrum? spectrum;
+  final String source;
+  final ArticleInsights insights;
+  // final String? thumbnail;
+  // final String? badge;
+  // final String? badgeType;
+  // final BiasDistribution? biasDistribution;
+  // final ArticleSpectrum? spectrum;
 
   Article({
     required this.id,
     required this.headline,
-    required this.summary,
+    required this.content,
     required this.imageUrl,
+    required this.publicationDate,
     required this.author,
-    required this.timestamp,
-    required this.thumbnail,
-    this.badge,
-    this.badgeType,
-    this.biasDistribution,
-    this.spectrum,
+    required this.source,
+    required this.insights,
+    // this.thumbnail,
+    // this.badge,
+    // this.badgeType,
+    // this.biasDistribution,
+    // this.spectrum,
+  });
+}
+
+class ArticleInsights {
+  final String politicalLeaning; // "Left", "Neutral", "Right"
+  final String sentiment; // "Optimistic", "Neutral", "Pessimistic"
+  final List<String> keyNamedEntities;
+  final String summary;
+  final String outletHistory;
+
+  ArticleInsights({
+    required this.politicalLeaning,
+    required this.sentiment,
+    required this.keyNamedEntities,
+    required this.summary,
+    required this.outletHistory,
   });
 }
 
