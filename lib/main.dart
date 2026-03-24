@@ -55,7 +55,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   String _currentScreen = 'auth_options';
   Article? _selectedArticle;
-  List<String> _selectedTopics = [];
+  final List<String> _selectedTopics = [];
   String? _currentUsername;
   bool _isEditingPreferences = false;
 
@@ -83,7 +83,8 @@ class _AppShellState extends State<AppShell> {
         UserSessionService.setPreferences(null);
       }
     } catch (e) {
-      print('Error during login: $e');
+      debugPrint('Error during login: $e');
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error: ${e.toString()}')),
       );
@@ -200,6 +201,7 @@ class _AppShellState extends State<AppShell> {
         return LoginScreen(
           onLoginSuccess: _handleLoginSuccess,
           onBackToOptions: () => setState(() => _currentScreen = 'auth_options'),
+          onGoToSignup: () => setState(() => _currentScreen = 'signup'),
         );
       case 'onboarding':
         return OnboardingScreen(
@@ -207,7 +209,11 @@ class _AppShellState extends State<AppShell> {
           onSignup: () => setState(() => _currentScreen = 'signup'),
         );
       case 'signup':
-        return SignupScreen(onSignupSuccess: _handleSignupSuccess);
+        return SignupScreen(
+          onSignupSuccess: _handleSignupSuccess,
+          onBackToOptions: () => setState(() => _currentScreen = 'auth_options'),
+          onGoToLogin: () => setState(() => _currentScreen = 'login'),
+        );
       case 'preferences':
         return PreferencesScreen(
           username: _currentUsername ?? '',

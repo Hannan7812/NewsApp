@@ -215,7 +215,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               const SizedBox(width: 12),
                               const Expanded(
                                 child: Text(
-                                  'About Ground News',
+                                  'About The App',
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w500,
