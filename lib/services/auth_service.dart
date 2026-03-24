@@ -1,61 +1,35 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:crypto/crypto.dart';
-import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:newsapp/models/user_model.dart';
 
 class AuthService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  static final firebase_auth.FirebaseAuth _auth =
+      firebase_auth.FirebaseAuth.instance;
   static const String _usersCollection = 'users';
 
-  /// Hash a password using SHA-256
-  static String _hashPassword(String password) {
-    return sha256.convert(utf8.encode(password)).toString();
-  }
-
-  /// Validate user credentials against Firebase
-  static Future<bool> validateCredentials(String username, String password) async {
-    try {
-      final querySnapshot = await _firestore
-          .collection(_usersCollection)
-          .where('username', isEqualTo: username)
-          .limit(1)
-          .get();
-
-      if (querySnapshot.docs.isEmpty) {
-        return false;
-      }
-
-      final userData = querySnapshot.docs.first.data();
-      final hashedPassword = _hashPassword(password);
-      return userData['passwordHash'] == hashedPassword;
-    } catch (e) {
-      print('Error validating credentials: $e');
-      return false;
-    }
-  }
-
-  /// Create a new user in Firebase
-  static Future<void> createUser(
-    String username,
-    String password,
+  /// Sign in a user using Firebase Auth and return the app username.
+  static Future<String> signInWithEmailAndPassword(
     String email,
+    String password,
   ) async {
-    try {
-      // Check if username already exists
-      final existingUser = await _firestore
-          .collection(_usersCollection)
-          .where('username', isEqualTo: username)
-          .limit(1)
-          .get();
+    final credential = await _auth.signInWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
 
-      if (existingUser.docs.isNotEmpty) {
-        throw Exception('Username already exists');
-      }
+    final signedInUser = credential.user;
+    if (signedInUser == null) {
+      throw Exception('Unable to sign in user');
+    }
 
-      // Generate a new user ID
-      final userId = 'user-${DateTime.now().millisecondsSinceEpoch}';
+    final userDoc =
+        await _firestore.collection(_usersCollection).doc(signedInUser.uid).get();
 
-      // Create default preferences
+    if (!userDoc.exists) {
+      final fallbackUsername =
+          signedInUser.displayName ?? email.split('@').first;
       final defaultPreferences = ProfilePreferences(
         preferredNewsCategories: [],
         viewPoliticalLeaningInsight: true,
@@ -65,19 +39,84 @@ class AuthService {
         sentimentPreference: 'No Preference',
       );
 
-      // Add user to Firestore
-      await _firestore.collection(_usersCollection).doc(userId).set({
-        'userId': userId,
-        'username': username,
+      await _firestore.collection(_usersCollection).doc(signedInUser.uid).set({
+        'userId': signedInUser.uid,
+        'username': fallbackUsername,
         'email': email,
-        'passwordHash': _hashPassword(password),
+        'passwordHash': '',
         'profilePreferences': _serializeProfilePreferences(defaultPreferences),
         'preferencesSet': false,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
-    } catch (e) {
-      print('Error creating user: $e');
+
+      return fallbackUsername;
+    }
+
+    final data = userDoc.data()!;
+    return (data['username'] as String?) ??
+        signedInUser.displayName ??
+        email.split('@').first;
+  }
+
+  /// Create a new user in Firebase
+  static Future<void> createUser(
+    String username,
+    String password,
+    String email,
+  ) async {
+    try {
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      final user = credential.user;
+      if (user == null) {
+        throw Exception('Unable to create Firebase user');
+      }
+
+      try {
+        await user.updateDisplayName(username);
+        final userId = user.uid;
+
+        // Create default preferences
+        final defaultPreferences = ProfilePreferences(
+          preferredNewsCategories: [],
+          viewPoliticalLeaningInsight: true,
+          viewSentimentInsight: true,
+          viewSummaryInsight: true,
+          politicalLeanPreference: 'No Preference',
+          sentimentPreference: 'No Preference',
+        );
+
+        // Add user profile to Firestore
+        await _firestore.collection(_usersCollection).doc(userId).set({
+          'userId': userId,
+          'username': username,
+          'email': email,
+          'passwordHash': '',
+          'profilePreferences': _serializeProfilePreferences(defaultPreferences),
+          'preferencesSet': false,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } catch (e, s) {
+        debugPrint('createUser post-auth setup failed: $e');
+        debugPrint('$s');
+
+        // Avoid leaving an orphaned auth account when profile creation fails.
+        try {
+          await user.delete();
+        } catch (_) {}
+
+        rethrow;
+      }
+    } on firebase_auth.FirebaseAuthException {
+      rethrow;
+    } catch (e, s) {
+      debugPrint('Error creating user: $e');
+      debugPrint('$s');
       rethrow;
     }
   }
@@ -85,15 +124,17 @@ class AuthService {
   /// Check if a user exists in Firebase
   static Future<bool> userExists(String username) async {
     try {
-      final querySnapshot = await _firestore
-          .collection(_usersCollection)
-          .where('username', isEqualTo: username)
-          .limit(1)
-          .get();
+      final currentUser = _auth.currentUser;
+      if (currentUser == null) {
+        return false;
+      }
 
-      return querySnapshot.docs.isNotEmpty;
+      final userDoc =
+          await _firestore.collection(_usersCollection).doc(currentUser.uid).get();
+      final docUsername = userDoc.data()?['username'] as String?;
+      return docUsername == username;
     } catch (e) {
-      print('Error checking user existence: $e');
+      debugPrint('Error checking user existence: $e');
       return false;
     }
   }
@@ -101,19 +142,21 @@ class AuthService {
   /// Get a user by username from Firebase
   static Future<User?> getUser(String username) async {
     try {
-      final querySnapshot = await _firestore
-          .collection(_usersCollection)
-          .where('username', isEqualTo: username)
-          .limit(1)
-          .get();
-
-      if (querySnapshot.docs.isEmpty) {
+      final currentUser = _auth.currentUser;
+      if (currentUser == null) {
         return null;
       }
 
-      return _documentToUser(querySnapshot.docs.first);
+      final userDoc =
+          await _firestore.collection(_usersCollection).doc(currentUser.uid).get();
+
+      if (!userDoc.exists) {
+        return null;
+      }
+
+      return _documentToUser(userDoc);
     } catch (e) {
-      print('Error getting user: $e');
+      debugPrint('Error getting user: $e');
       return null;
     }
   }
@@ -124,24 +167,18 @@ class AuthService {
     ProfilePreferences preferences,
   ) async {
     try {
-      final querySnapshot = await _firestore
-          .collection(_usersCollection)
-          .where('username', isEqualTo: username)
-          .limit(1)
-          .get();
-
-      if (querySnapshot.docs.isEmpty) {
-        throw Exception('User not found');
+      final currentUser = _auth.currentUser;
+      if (currentUser == null) {
+        throw Exception('No authenticated user');
       }
 
-      final docId = querySnapshot.docs.first.id;
-      await _firestore.collection(_usersCollection).doc(docId).update({
+      await _firestore.collection(_usersCollection).doc(currentUser.uid).update({
         'profilePreferences': _serializeProfilePreferences(preferences),
         'preferencesSet': true,
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } catch (e) {
-      print('Error updating user preferences: $e');
+      debugPrint('Error updating user preferences: $e');
       rethrow;
     }
   }
@@ -152,9 +189,41 @@ class AuthService {
       final user = await getUser(username);
       return user?.preferencesSet ?? false;
     } catch (e) {
-      print('Error checking preferences: $e');
+      debugPrint('Error checking preferences: $e');
       return false;
     }
+  }
+
+  static Future<void> signOut() async {
+    await _auth.signOut();
+  }
+
+  static Future<void> updatePreferredCategories(List<String> categories) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) {
+      throw Exception('No authenticated user');
+    }
+
+    final userDocRef = _firestore.collection(_usersCollection).doc(currentUser.uid);
+    final userDoc = await userDocRef.get();
+    if (!userDoc.exists) {
+      throw Exception('User profile not found');
+    }
+
+    final data = userDoc.data() ?? {};
+    final existingPreferences = _deserializeProfilePreferences(
+      Map<String, dynamic>.from(data['profilePreferences'] ?? {}),
+    );
+
+    final updatedPreferences = existingPreferences.copyWith(
+      preferredNewsCategories: categories,
+    );
+
+    await userDocRef.update({
+      'profilePreferences': _serializeProfilePreferences(updatedPreferences),
+      'preferencesSet': true,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
   }
 
   /// Helper method to serialize ProfilePreferences to a map
@@ -195,7 +264,7 @@ class AuthService {
       userId: data['userId'],
       username: data['username'],
       email: data['email'],
-      passwordHash: data['passwordHash'],
+      passwordHash: data['passwordHash'] ?? '',
       profilePreferences:
           _deserializeProfilePreferences(data['profilePreferences']),
       preferencesSet: data['preferencesSet'] ?? false,

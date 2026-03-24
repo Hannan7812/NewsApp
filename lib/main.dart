@@ -10,6 +10,8 @@ import 'package:newsapp/screens/analytics_screen.dart';
 import 'package:newsapp/screens/settings_screen.dart';
 import 'package:newsapp/widgets/bottom_navigation.dart';
 import 'package:newsapp/services/auth_service.dart';
+import 'package:newsapp/services/user_session_service.dart';
+import 'package:newsapp/models/article.dart';
 import 'package:newsapp/models/user_model.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
@@ -52,9 +54,10 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   String _currentScreen = 'auth_options';
-  String? _selectedArticleId;
+  Article? _selectedArticle;
   List<String> _selectedTopics = [];
   String? _currentUsername;
+  bool _isEditingPreferences = false;
 
   Future<void> _handleLoginSuccess(String username) async {
     try {
@@ -69,11 +72,15 @@ class _AppShellState extends State<AppShell> {
           _selectedTopics.clear();
           _selectedTopics.addAll(user?.profilePreferences.preferredNewsCategories ?? []);
         });
+        UserSessionService.setUsername(username);
+        UserSessionService.setPreferences(user?.profilePreferences);
       } else {
         setState(() {
           _currentUsername = username;
-          _currentScreen = 'preferences';
+          _currentScreen = 'onboarding';
         });
+        UserSessionService.setUsername(username);
+        UserSessionService.setPreferences(null);
       }
     } catch (e) {
       print('Error during login: $e');
@@ -83,19 +90,29 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  void _handleStartReading(List<String> topics) {
+  Future<void> _handleStartReading(ProfilePreferences preferences) async {
+    await AuthService.updateUserPreferences(
+      _currentUsername ?? '',
+      preferences,
+    );
+
+    if (!mounted) return;
+
     setState(() {
       _currentScreen = 'home';
       _selectedTopics.clear();
-      _selectedTopics.addAll(topics);
+      _selectedTopics.addAll(preferences.preferredNewsCategories);
     });
+    UserSessionService.setPreferences(preferences);
   }
 
   void _handleSignupSuccess(String username) {
     setState(() {
       _currentUsername = username;
-      _currentScreen = 'preferences';
+      _currentScreen = 'onboarding';
     });
+    UserSessionService.setUsername(username);
+    UserSessionService.setPreferences(null);
   }
 
   void _handlePreferencesSet(ProfilePreferences preferences) {
@@ -103,12 +120,14 @@ class _AppShellState extends State<AppShell> {
       _currentScreen = 'home';
       _selectedTopics.clear();
       _selectedTopics.addAll(preferences.preferredNewsCategories);
+      _isEditingPreferences = false;
     });
+    UserSessionService.setPreferences(preferences);
   }
 
-  void _handleArticleClick(String articleId) {
+  void _handleArticleClick(Article article) {
     setState(() {
-      _selectedArticleId = articleId;
+      _selectedArticle = article;
       _currentScreen = 'article';
     });
   }
@@ -116,29 +135,35 @@ class _AppShellState extends State<AppShell> {
   void _handleBackToHome() {
     setState(() {
       _currentScreen = 'home';
-      _selectedArticleId = null;
+      _selectedArticle = null;
     });
   }
 
   void _handleNavigate(String screen) {
     setState(() {
       _currentScreen = screen;
-      _selectedArticleId = null;
+      _selectedArticle = null;
     });
   }
 
   void _handleEditPreferences() {
     setState(() {
       _currentScreen = 'preferences';
+      _isEditingPreferences = true;
     });
   }
 
-  void _handleLogout() {
+  Future<void> _handleLogout() async {
+    await AuthService.signOut();
+
+    if (!mounted) return;
     setState(() {
       _currentScreen = 'auth_options';
       _currentUsername = null;
       _selectedTopics.clear();
+      _isEditingPreferences = false;
     });
+    UserSessionService.clear();
   }
 
   @override
@@ -187,17 +212,23 @@ class _AppShellState extends State<AppShell> {
         return PreferencesScreen(
           username: _currentUsername ?? '',
           onPreferencesSet: _handlePreferencesSet,
-          isFirstTime: true, // Set to true by default since we're in preferences screen
+          isFirstTime: !_isEditingPreferences,
         );
       case 'home':
-        return HomeScreen(onArticleClick: _handleArticleClick);
+        return HomeScreen(
+          onArticleClick: _handleArticleClick,
+          onOpenSettings: () => _handleNavigate('settings'),
+        );
       case 'article':
         return ArticleDetailScreen(
           onBack: _handleBackToHome,
-          articleId: _selectedArticleId,
+          article: _selectedArticle,
         );
       case 'explore':
-        return HomeScreen(onArticleClick: _handleArticleClick);
+        return HomeScreen(
+          onArticleClick: _handleArticleClick,
+          onOpenSettings: () => _handleNavigate('settings'),
+        );
       case 'analytics':
         return const AnalyticsScreen();
       case 'settings':

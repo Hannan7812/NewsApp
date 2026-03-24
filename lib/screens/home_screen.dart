@@ -1,18 +1,116 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:newsapp/data/dummy_data.dart';
+import 'package:newsapp/models/article.dart';
+import 'package:newsapp/services/article_service.dart';
+import 'package:newsapp/services/user_session_service.dart';
 
-class HomeScreen extends StatelessWidget {
-  final Function(String) onArticleClick;
+class HomeScreen extends StatefulWidget {
+  final Function(Article) onArticleClick;
+  final VoidCallback? onOpenSettings;
 
-  const HomeScreen({super.key, required this.onArticleClick});
+  const HomeScreen({
+    super.key,
+    required this.onArticleClick,
+    this.onOpenSettings,
+  });
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  late Future<List<Article>> _articlesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _articlesFuture = _loadArticles();
+    UserSessionService.preferencesNotifier.addListener(_handlePreferencesUpdate);
+  }
+
+  @override
+  void dispose() {
+    UserSessionService.preferencesNotifier.removeListener(_handlePreferencesUpdate);
+    super.dispose();
+  }
+
+  void _handlePreferencesUpdate() {
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _articlesFuture = _loadArticles();
+    });
+  }
+
+  Future<List<Article>> _loadArticles() {
+    final preferredCategories =
+        UserSessionService.currentPreferences?.preferredNewsCategories ??
+            const <String>[];
+    return ArticleService.fetchFeed(
+      preferredCategories: preferredCategories,
+      limit: 20,
+    );
+  }
+
+  String _buildInitials(String name, String email) {
+    final trimmedName = name.trim();
+    if (trimmedName.isNotEmpty) {
+      final parts = trimmedName.split(RegExp(r'\s+'));
+      if (parts.length >= 2) {
+        return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
+      }
+      return trimmedName.substring(0, 1).toUpperCase();
+    }
+
+    final localPart = email.split('@').first;
+    if (localPart.isNotEmpty) {
+      return localPart.substring(0, 1).toUpperCase();
+    }
+
+    return 'U';
+  }
+
+  String _formatCurrentDate() {
+    final now = DateTime.now();
+    const monthNames = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final month = monthNames[now.month - 1];
+    return '${now.day} $month, ${now.year}';
+  }
 
   @override
   Widget build(BuildContext context) {
+    final firebaseUser = FirebaseAuth.instance.currentUser;
+    final username = UserSessionService.currentUsername;
+    final displayName =
+        (firebaseUser?.displayName != null &&
+                firebaseUser!.displayName!.trim().isNotEmpty)
+            ? firebaseUser.displayName!.trim()
+            : (username ?? 'User');
+    final email = firebaseUser?.email?.trim().isNotEmpty == true
+        ? firebaseUser!.email!.trim()
+        : '';
+    final initials = _buildInitials(displayName, email);
+    final currentDate = _formatCurrentDate();
+
     return Scaffold(
       body: SafeArea(
         child: CustomScrollView(
           slivers: [
-            // Header
             SliverAppBar(
               backgroundColor: Colors.white,
               elevation: 0,
@@ -23,94 +121,151 @@ class HomeScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8.0),
                 child: Row(
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Color(0xFF1A2B48), Color(0xFF3B5998)],
+                    InkWell(
+                      onTap: widget.onOpenSettings,
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFF1A2B48), Color(0xFF3B5998)],
+                          ),
                         ),
-                      ),
-                      child: const Center(
-                        child: Text(
-                          'JD',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
+                        child: Center(
+                          child: Text(
+                            initials,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 12),
-                    const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '10 Jan, 2025',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
+                    Text(
+                      currentDate,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF64748B),
+                      ),
                     ),
                     const Spacer(),
                     IconButton(
-                      icon: const Icon(Icons.search),
+                      icon: const Icon(Icons.refresh),
                       color: const Color(0xFF1A2B48),
-                      onPressed: () {},
+                      onPressed: () {
+                        setState(() {
+                          _articlesFuture = _loadArticles();
+                        });
+                      },
                     ),
                   ],
                 ),
               ),
             ),
-            // Content
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  const SizedBox(height: 16),
-                  // Breaking News Section
-                  const Text(
-                    'Breaking News',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1A2B48),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _BreakingNewsCard(
-                    article: breakingNews,
-                    onTap: () => onArticleClick(breakingNews.id),
-                  ),
-                  const SizedBox(height: 32),
-                  // News Items Section
-                  const Text(
-                    'Latest News',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1A2B48),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  ...newsItems.map((article) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 16.0),
-                      child: _NewsCard(
-                        article: article,
-                        onTap: () => onArticleClick(article.id),
-                      ),
+              sliver: SliverToBoxAdapter(
+                child: FutureBuilder<List<Article>>(
+                  future: _articlesFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 64),
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
+
+                    if (snapshot.hasError) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 48),
+                        child: _StateCard(
+                          icon: Icons.cloud_off,
+                          title: 'Could not load articles',
+                          subtitle: 'Please check your network and try again.',
+                          actionLabel: 'Retry',
+                          onAction: () {
+                            setState(() {
+                              _articlesFuture = _loadArticles();
+                            });
+                          },
+                        ),
+                      );
+                    }
+
+                    final articles = snapshot.data ?? const <Article>[];
+                    if (articles.isEmpty) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 48),
+                        child: _StateCard(
+                          icon: Icons.newspaper,
+                          title: 'No articles found',
+                          subtitle:
+                              'No results match current preferences right now.',
+                        ),
+                      );
+                    }
+
+                    final breakingArticle = articles.first;
+                    final latestArticles = articles.skip(1).toList();
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Breaking News',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1A2B48),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        _BreakingNewsCard(
+                          article: breakingArticle,
+                          onTap: () => widget.onArticleClick(breakingArticle),
+                        ),
+                        const SizedBox(height: 32),
+                        const Text(
+                          'Latest News',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1A2B48),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        if (latestArticles.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 16),
+                            child: _StateCard(
+                              icon: Icons.history,
+                              title: 'No more recent items',
+                              subtitle: 'Only one matching article is available.',
+                            ),
+                          )
+                        else
+                          ...latestArticles.map((article) {
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 16.0),
+                              child: _NewsCard(
+                                article: article,
+                                onTap: () => widget.onArticleClick(article),
+                              ),
+                            );
+                          }),
+                        const SizedBox(height: 16),
+                      ],
                     );
-                  }),
-                  const SizedBox(height: 16),
-                ]),
+                  },
+                ),
               ),
             ),
           ],
@@ -120,8 +275,63 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
+class _StateCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  const _StateCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: const Color(0xFF64748B), size: 32),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF1A2B48),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Color(0xFF64748B)),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 14),
+            ElevatedButton(
+              onPressed: onAction,
+              child: Text(actionLabel!),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _BreakingNewsCard extends StatelessWidget {
-  final dynamic article;
+  final Article article;
   final VoidCallback onTap;
 
   const _BreakingNewsCard({
@@ -149,26 +359,10 @@ class _BreakingNewsCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Image
-              Container(
+              _ArticleImage(
+                imageUrl: article.displayImageUrl,
                 height: 200,
-                decoration: BoxDecoration(
-                  color: Colors.grey[200],
-                ),
-                child: Image.network(
-                  article.imageUrl,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      color: Colors.grey[300],
-                      child: const Center(
-                        child: Icon(Icons.image_not_supported),
-                      ),
-                    );
-                  },
-                ),
               ),
-              // Content
               Container(
                 color: Colors.white,
                 padding: const EdgeInsets.all(16),
@@ -176,12 +370,23 @@ class _BreakingNewsCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      article.headline,
+                      article.displayTitle,
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF1A2B48),
                         height: 1.3,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      article.displaySummary,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF475569),
+                        height: 1.4,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -193,19 +398,52 @@ class _BreakingNewsCard extends StatelessWidget {
                             size: 16, color: Color(0xFF64748B)),
                         const SizedBox(width: 6),
                         Text(
-                          article.publicationDate,
+                          article.displayPublishedAt,
                           style: const TextStyle(
                             fontSize: 12,
                             color: Color(0xFF64748B),
                           ),
                         ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            article.displaySource,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF64748B),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 12),
-                    // Political Leaning Tag
-                    _PoliticalLeaningTag(
-                      leaning: article.insights.politicalLeaning,
-                    ),
+                    if (article.categories.isNotEmpty)
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: article.categories.take(2).map((category) {
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF1A2B48).withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              category,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Color(0xFF1A2B48),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
                   ],
                 ),
               ),
@@ -218,24 +456,13 @@ class _BreakingNewsCard extends StatelessWidget {
 }
 
 class _NewsCard extends StatelessWidget {
-  final dynamic article;
+  final Article article;
   final VoidCallback onTap;
 
   const _NewsCard({
     required this.article,
     required this.onTap,
   });
-
-  Color _getBadgeColor(String? badgeType) {
-    switch (badgeType) {
-      case 'success':
-        return const Color(0xFF10B981);
-      case 'warning':
-        return const Color(0xFFF59E0B);
-      default:
-        return const Color(0xFF6B7280);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -256,31 +483,17 @@ class _NewsCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // Thumbnail
             ClipRRect(
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(16),
                 bottomLeft: Radius.circular(16),
               ),
-              child: Container(
-                width: 100,
-                height: 100,
-                color: Colors.grey[200],
-                child: Image.network(
-                  article.thumbnail,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      color: Colors.grey[300],
-                      child: const Center(
-                        child: Icon(Icons.image_not_supported),
-                      ),
-                    );
-                  },
-                ),
+              child: _ArticleImage(
+                imageUrl: article.displayImageUrl,
+                width: 108,
+                height: 108,
               ),
             ),
-            // Content
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(12.0),
@@ -288,49 +501,43 @@ class _NewsCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    if (article.badge != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(6),
-                          color:
-                              _getBadgeColor(article.badgeType).withValues(alpha: 0.1),
-                        ),
-                        child: Text(
-                          article.badge!,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: _getBadgeColor(article.badgeType),
-                          ),
-                        ),
-                      ),
-                    if (article.badge != null) const SizedBox(height: 4),
                     Text(
-                      article.headline,
+                      article.displayTitle,
                       style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
                         color: Color(0xFF1A2B48),
-                        height: 1.3,
+                        height: 1.25,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 6),
+                    Text(
+                      article.displaySummary,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF64748B),
+                        height: 1.35,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 8),
                     Row(
                       children: [
                         const Icon(Icons.access_time,
                             size: 12, color: Color(0xFF94A3B8)),
                         const SizedBox(width: 4),
-                        Text(
-                          article.publicationDate,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFF94A3B8),
+                        Expanded(
+                          child: Text(
+                            article.displayPublishedAt,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF94A3B8),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
@@ -346,44 +553,45 @@ class _NewsCard extends StatelessWidget {
   }
 }
 
-class _PoliticalLeaningTag extends StatelessWidget {
-  final String leaning;
+class _ArticleImage extends StatelessWidget {
+  final String? imageUrl;
+  final double? width;
+  final double height;
 
-  const _PoliticalLeaningTag({required this.leaning});
-
-  Color _getLeaningColor() {
-    switch (leaning.toLowerCase()) {
-      case 'left':
-        return const Color(0xFF3B82F6); // Blue
-      case 'right':
-        return const Color(0xFFEF4444); // Red
-      case 'neutral':
-      default:
-        return const Color(0xFF6B7280); // Gray
-    }
-  }
+  const _ArticleImage({
+    required this.imageUrl,
+    this.width,
+    required this.height,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        color: _getLeaningColor().withValues(alpha: 0.1),
-        border: Border.all(
-          color: _getLeaningColor().withValues(alpha: 0.3),
-          width: 1,
-        ),
+    final trimmedUrl = imageUrl?.trim();
+    if (trimmedUrl == null || trimmedUrl.isEmpty) {
+      return _fallbackContainer();
+    }
+
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Image.network(
+        trimmedUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => _fallbackContainer(),
       ),
-      child: Text(
-        leaning,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: _getLeaningColor(),
-        ),
+    );
+  }
+
+  Widget _fallbackContainer() {
+    return Container(
+      width: width,
+      height: height,
+      color: Colors.grey[200],
+      child: Icon(
+        Icons.article_outlined,
+        color: Colors.grey[500],
+        size: 34,
       ),
     );
   }
 }
-

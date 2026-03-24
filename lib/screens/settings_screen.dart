@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:newsapp/services/user_session_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   final Function()? onEditPreferences;
@@ -18,8 +20,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _darkMode = false;
   bool _blindspotAlerts = true;
 
+  String _buildInitials(String name, String email) {
+    final trimmedName = name.trim();
+    if (trimmedName.isNotEmpty) {
+      final parts = trimmedName.split(RegExp(r'\s+'));
+      if (parts.length >= 2) {
+        return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
+      }
+      return trimmedName.substring(0, 1).toUpperCase();
+    }
+
+    final localPart = email.split('@').first;
+    if (localPart.isNotEmpty) {
+      return localPart.substring(0, 1).toUpperCase();
+    }
+    return 'U';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final firebaseUser = FirebaseAuth.instance.currentUser;
+    final username = UserSessionService.currentUsername;
+    final displayName =
+        (firebaseUser?.displayName != null &&
+                firebaseUser!.displayName!.trim().isNotEmpty)
+            ? firebaseUser.displayName!.trim()
+            : (username ?? 'User');
+    final email = firebaseUser?.email?.trim().isNotEmpty == true
+        ? firebaseUser!.email!.trim()
+        : 'No email available';
+    final initials = _buildInitials(displayName, email);
+
     return Scaffold(
       body: SafeArea(
         child: CustomScrollView(
@@ -99,9 +130,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   ),
                                 ],
                               ),
-                              child: const Center(
+                              child: Center(
                                 child: Text(
-                                  'JD',
+                                  initials,
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.bold,
@@ -111,12 +142,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                             ),
                             const SizedBox(width: 16),
-                            const Expanded(
+                            Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'John Doe',
+                                    displayName,
                                     style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.bold,
@@ -125,7 +156,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   ),
                                   SizedBox(height: 4),
                                   Text(
-                                    'john.doe@email.com',
+                                    email,
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: Color(0xFF64748B),

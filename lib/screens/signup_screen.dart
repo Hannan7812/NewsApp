@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:newsapp/services/auth_service.dart';
 
 class SignupScreen extends StatefulWidget {
@@ -53,12 +54,6 @@ class _SignupScreenState extends State<SignupScreen> {
     });
 
     try {
-      final userAlreadyExists = await AuthService.userExists(username);
-      if (userAlreadyExists) {
-        setState(() => _errorMessage = 'Username already exists');
-        return;
-      }
-
       await AuthService.createUser(username, password, email);
 
       // Call the callback - it will handle async operations
@@ -66,12 +61,45 @@ class _SignupScreenState extends State<SignupScreen> {
       if (result is Future) {
         await result;
       }
+    } on FirebaseAuthException catch (e) {
+      debugPrint('Signup FirebaseAuthException: code=${e.code}, message=${e.message}');
+      setState(() => _errorMessage = _mapFirebaseAuthSignupError(e));
+    } on FirebaseException catch (e) {
+      debugPrint('Signup FirebaseException: code=${e.code}, message=${e.message}');
+      if (e.code == 'permission-denied') {
+        setState(() {
+          _errorMessage =
+              'Signup created your account but failed to save account data. Deploy Firestore rules and try again.';
+        });
+      } else {
+        setState(() => _errorMessage = e.message ?? 'Firebase error during signup');
+      }
     } catch (e) {
+      debugPrint('Signup unknown error: $e');
       setState(() => _errorMessage = 'Error creating account: ${e.toString()}');
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
       }
+    }
+  }
+
+  String _mapFirebaseAuthSignupError(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'email-already-in-use':
+        return 'An account with this email already exists.';
+      case 'invalid-email':
+        return 'Please enter a valid email address.';
+      case 'weak-password':
+        return 'Password is too weak. Use at least 6 characters.';
+      case 'operation-not-allowed':
+        return 'Email/password sign-in is disabled in Firebase Console.';
+      case 'network-request-failed':
+        return 'Network error. Check your internet connection and try again.';
+      case 'too-many-requests':
+        return 'Too many attempts. Please wait a moment and try again.';
+      default:
+        return e.message ?? 'Unable to create account right now.';
     }
   }
 

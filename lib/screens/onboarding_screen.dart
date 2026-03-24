@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:newsapp/data/dummy_data.dart';
+import 'package:newsapp/models/user_model.dart';
 
 class OnboardingScreen extends StatefulWidget {
-  final Function(List<String>) onStart;
+  final Future<void> Function(ProfilePreferences) onStart;
   final Function()? onSignup;
 
   const OnboardingScreen({super.key, required this.onStart, this.onSignup});
@@ -13,8 +14,16 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   final List<String> _selectedTopics = [];
+  bool _viewPoliticalLeaningInsight = true;
+  bool _viewSentimentInsight = true;
+  bool _viewSummaryInsight = true;
+  String _politicalLeanPreference = 'No Preference';
+  String _sentimentPreference = 'No Preference';
+  bool _isLoading = false;
 
   void _toggleTopic(String topic) {
+    if (_isLoading) return;
+
     setState(() {
       if (_selectedTopics.contains(topic)) {
         _selectedTopics.remove(topic);
@@ -22,6 +31,36 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _selectedTopics.add(topic);
       }
     });
+  }
+
+  Future<void> _handleStartReading() async {
+    if (_selectedTopics.isEmpty || _isLoading) {
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      final preferences = ProfilePreferences(
+        preferredNewsCategories: List<String>.from(_selectedTopics),
+        viewPoliticalLeaningInsight: _viewPoliticalLeaningInsight,
+        viewSentimentInsight: _viewSentimentInsight,
+        viewSummaryInsight: _viewSummaryInsight,
+        politicalLeanPreference: _politicalLeanPreference,
+        sentimentPreference: _sentimentPreference,
+      );
+
+      await widget.onStart(preferences);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error saving preferences: ${e.toString()}')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   @override
@@ -172,6 +211,132 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                 ),
                 const SizedBox(height: 48),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Insights Display Options',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF1A2B48),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Show Political Leaning Insights'),
+                        value: _viewPoliticalLeaningInsight,
+                        onChanged: (value) {
+                          setState(
+                            () => _viewPoliticalLeaningInsight = value ?? true,
+                          );
+                        },
+                      ),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Show Sentiment Insights'),
+                        value: _viewSentimentInsight,
+                        onChanged: (value) {
+                          setState(
+                            () => _viewSentimentInsight = value ?? true,
+                          );
+                        },
+                      ),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Show Article Summaries'),
+                        value: _viewSummaryInsight,
+                        onChanged: (value) {
+                          setState(
+                            () => _viewSummaryInsight = value ?? true,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 32),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Preferred Political Leaning',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF1A2B48),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        children: ['Left', 'Neutral', 'Right', 'No Preference']
+                            .map((lean) {
+                          final isSelected = _politicalLeanPreference == lean;
+                          return FilterChip(
+                            label: Text(lean),
+                            selected: isSelected,
+                            onSelected: (_) {
+                              setState(() => _politicalLeanPreference = lean);
+                            },
+                            selectedColor: const Color(0xFF1A2B48),
+                            labelStyle: TextStyle(
+                              color:
+                                  isSelected ? Colors.white : Colors.black,
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 32),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Preferred Sentiment',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF1A2B48),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          'Optimistic',
+                          'Neutral',
+                          'Pessimistic',
+                          'No Preference',
+                        ].map((sentiment) {
+                          final isSelected = _sentimentPreference == sentiment;
+                          return FilterChip(
+                            label: Text(sentiment),
+                            selected: isSelected,
+                            onSelected: (_) {
+                              setState(() => _sentimentPreference = sentiment);
+                            },
+                            selectedColor: const Color(0xFF1A2B48),
+                            labelStyle: TextStyle(
+                              color:
+                                  isSelected ? Colors.white : Colors.black,
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 48),
                 // CTA Button
                 SizedBox(
                   width: double.infinity,
@@ -179,17 +344,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
-                      onTap: _selectedTopics.isEmpty
+                      onTap: _selectedTopics.isEmpty || _isLoading
                           ? null
-                          : () => widget.onStart(_selectedTopics),
+                          : _handleStartReading,
                       borderRadius: BorderRadius.circular(20),
                       child: Container(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(20),
-                          color: _selectedTopics.isEmpty
+                          color: _selectedTopics.isEmpty || _isLoading
                               ? const Color(0xFFE2E8F0)
                               : const Color(0xFF1A2B48),
-                          boxShadow: _selectedTopics.isEmpty
+                          boxShadow: _selectedTopics.isEmpty || _isLoading
                               ? null
                               : [
                                   BoxShadow(
@@ -201,16 +366,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 ],
                         ),
                         child: Center(
-                          child: Text(
-                            'Start Reading',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: _selectedTopics.isEmpty
-                                  ? const Color(0xFFCBD5E1)
-                                  : Colors.white,
-                            ),
-                          ),
+                          child: _isLoading
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Text(
+                                  'Start Reading',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: _selectedTopics.isEmpty
+                                        ? const Color(0xFFCBD5E1)
+                                        : Colors.white,
+                                  ),
+                                ),
                         ),
                       ),
                     ),

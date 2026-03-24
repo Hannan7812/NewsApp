@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:newsapp/services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -16,17 +17,22 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _usernameController = TextEditingController();
+  final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   String _errorMessage = '';
   bool _isLoading = false;
 
   Future<void> _handleLogin() async {
-    final username = _usernameController.text.trim();
+    final email = _emailController.text.trim();
     final password = _passwordController.text;
 
-    if (username.isEmpty || password.isEmpty) {
+    if (email.isEmpty || password.isEmpty) {
       setState(() => _errorMessage = 'Please fill all fields');
+      return;
+    }
+
+    if (!email.contains('@')) {
+      setState(() => _errorMessage = 'Please enter a valid email');
       return;
     }
 
@@ -36,23 +42,18 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      final userExists = await AuthService.userExists(username);
-      if (!userExists) {
-        setState(() => _errorMessage = 'User not found');
-        return;
-      }
-
-      final credentialsValid = await AuthService.validateCredentials(username, password);
-      if (!credentialsValid) {
-        setState(() => _errorMessage = 'Invalid password');
-        return;
-      }
+      final username = await AuthService.signInWithEmailAndPassword(
+        email,
+        password,
+      );
 
       // Call the callback - it will handle async operations
       final result = widget.onLoginSuccess(username);
       if (result is Future) {
         await result;
       }
+    } on FirebaseAuthException catch (e) {
+      setState(() => _errorMessage = e.message ?? 'Authentication failed');
     } catch (e) {
       setState(() => _errorMessage = 'An error occurred: ${e.toString()}');
     } finally {
@@ -85,10 +86,9 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 32),
             TextField(
-              controller: _usernameController,
+              controller: _emailController,
               decoration: InputDecoration(
-                labelText: 'Username',
-                hintText: 'Try: demo or user',
+                labelText: 'Email',
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -99,7 +99,6 @@ class _LoginScreenState extends State<LoginScreen> {
               controller: _passwordController,
               decoration: InputDecoration(
                 labelText: 'Password',
-                hintText: 'Try: password123 or user123',
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -136,7 +135,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
-    _usernameController.dispose();
+    _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }

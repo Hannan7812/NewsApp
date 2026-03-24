@@ -41,7 +41,7 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: '',
+    apiKey: 'AIzaSyBfnRxAnfUHfOzbXkTkhU9FEuGRPQW3wnU',
     appId: '1:66872558197:web:d1c3dee0cdff671f3eae3c',
     messagingSenderId: '66872558197',
     projectId: 'newsapp-388e1',
@@ -50,7 +50,7 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: '',
+    apiKey: 'AIzaSyDU_DK8ObaqKhjlvqPIUVvlCsRJ0P3lj7Y',
     appId: '1:66872558197:android:dab4757d0833c3773eae3c',
     messagingSenderId: '66872558197',
     projectId: 'newsapp-388e1',
@@ -58,7 +58,7 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: '',
+    apiKey: 'AIzaSyC11xlbTkA6gMWhEF2HktbiqjsnBG8xNMc',
     appId: '1:66872558197:ios:5e002af078bc23e63eae3c',
     messagingSenderId: '66872558197',
     projectId: 'newsapp-388e1',
@@ -67,7 +67,7 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: '',
+    apiKey: 'AIzaSyC11xlbTkA6gMWhEF2HktbiqjsnBG8xNMc',
     appId: '1:66872558197:ios:5e002af078bc23e63eae3c',
     messagingSenderId: '66872558197',
     projectId: 'newsapp-388e1',
@@ -76,7 +76,7 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: '',
+    apiKey: 'AIzaSyBfnRxAnfUHfOzbXkTkhU9FEuGRPQW3wnU',
     appId: '1:66872558197:web:40d56739f2f66ffa3eae3c',
     messagingSenderId: '66872558197',
     projectId: 'newsapp-388e1',

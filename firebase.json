@@ -1,1 +1,29 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"newsapp-388e1","appId":"1:66872558197:android:dab4757d0833c3773eae3c","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"newsapp-388e1","configurations":{"android":"1:66872558197:android:dab4757d0833c3773eae3c","ios":"1:66872558197:ios:5e002af078bc23e63eae3c","macos":"1:66872558197:ios:5e002af078bc23e63eae3c","web":"1:66872558197:web:d1c3dee0cdff671f3eae3c","windows":"1:66872558197:web:40d56739f2f66ffa3eae3c"}}}}}}
+{
+	"flutter": {
+		"platforms": {
+			"android": {
+				"default": {
+					"projectId": "newsapp-388e1",
+					"appId": "1:66872558197:android:dab4757d0833c3773eae3c",
+					"fileOutput": "android/app/google-services.json"
+				}
+			},
+			"dart": {
+				"lib/firebase_options.dart": {
+					"projectId": "newsapp-388e1",
+					"configurations": {
+						"android": "1:66872558197:android:dab4757d0833c3773eae3c",
+						"ios": "1:66872558197:ios:5e002af078bc23e63eae3c",
+						"macos": "1:66872558197:ios:5e002af078bc23e63eae3c",
+						"web": "1:66872558197:web:d1c3dee0cdff671f3eae3c",
+						"windows": "1:66872558197:web:40d56739f2f66ffa3eae3c"
+					}
+				}
+			}
+		}
+	},
+	"firestore": {
+		"rules": "firestore.rules",
+		"indexes": "firestore.indexes.json"
+	}
+}

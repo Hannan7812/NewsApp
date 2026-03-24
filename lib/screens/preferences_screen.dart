@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:newsapp/services/auth_service.dart';
+import 'package:newsapp/services/user_session_service.dart';
 import 'package:newsapp/models/user_model.dart';
 import 'package:newsapp/data/dummy_data.dart';
 
@@ -36,9 +37,26 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
   }
 
   Future<void> _loadUserPreferences() async {
+    final cachedPreferences = UserSessionService.currentPreferences;
+    if (cachedPreferences != null) {
+      setState(() {
+        _selectedCategories =
+            List<String>.from(cachedPreferences.preferredNewsCategories);
+        _viewPoliticalLeaningInsight =
+            cachedPreferences.viewPoliticalLeaningInsight;
+        _viewSentimentInsight = cachedPreferences.viewSentimentInsight;
+        _viewSummaryInsight = cachedPreferences.viewSummaryInsight;
+        _politicalLeanPreference = cachedPreferences.politicalLeanPreference;
+        _sentimentPreference = cachedPreferences.sentimentPreference;
+        _isInitializing = false;
+      });
+      return;
+    }
+
     try {
       final user = await AuthService.getUser(widget.username);
       if (user != null) {
+        UserSessionService.setPreferences(user.profilePreferences);
         setState(() {
           _selectedCategories = List<String>.from(user.profilePreferences.preferredNewsCategories);
           _viewPoliticalLeaningInsight = user.profilePreferences.viewPoliticalLeaningInsight;
@@ -98,6 +116,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
       );
 
       await AuthService.updateUserPreferences(widget.username, updatedPreferences);
+      UserSessionService.setPreferences(updatedPreferences);
       widget.onPreferencesSet(updatedPreferences);
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
