@@ -52,6 +52,23 @@ def _serialize_article(doc: Dict[str, Any]) -> Dict[str, Any]:
         "raw_tags": doc.get("raw_tags") if isinstance(doc.get("raw_tags"), list) else [],
         "published_at": to_iso(doc.get("published_at")),
         "fetched_at": to_iso(doc.get("fetched_at")),
+        "political-lean": doc.get("political-lean") if isinstance(doc.get("political-lean"), str) else "neutral",
+        "sentiment": doc.get("sentiment") if isinstance(doc.get("sentiment"), str) else "neutral",
+        "Key-entities": doc.get("Key-entities") if isinstance(doc.get("Key-entities"), list) else [],
+        "PositiveKeywords": doc.get("PositiveKeywords") if isinstance(doc.get("PositiveKeywords"), list) else [],
+        "NegativeKeywords": doc.get("NegativeKeywords") if isinstance(doc.get("NegativeKeywords"), list) else [],
+        "LeftistKeywords": doc.get("LeftistKeywords") if isinstance(doc.get("LeftistKeywords"), list) else [],
+        "RightistKeywords": doc.get("RightistKeywords") if isinstance(doc.get("RightistKeywords"), list) else [],
+        "SentimentScore": doc.get("SentimentScore") if isinstance(doc.get("SentimentScore"), dict) else {
+            "optimistic": 33.33,
+            "pessimistic": 33.33,
+            "neutral": 33.34,
+        },
+        "PoliticalLeanScore": doc.get("PoliticalLeanScore") if isinstance(doc.get("PoliticalLeanScore"), dict) else {
+            "leftist": 33.33,
+            "rightist": 33.33,
+            "neutral": 33.34,
+        },
     }
 
 

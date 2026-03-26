@@ -76,14 +76,25 @@ curl "http://localhost:8000/articles/feed?categories=Technology&categories=Healt
   - `published_at`
   - `fetched_at`
   - `ingestion_id`
+- AI Enrichment:
+  - `category_source` (`groq` | `fallback`)
+  - `political-lean` (`leftist` | `rightist` | `neutral`)
+  - `sentiment` (`optimistic` | `pessimistic` | `neutral`)
+  - `Key-entities` (array)
+  - `PositiveKeywords` (array)
+  - `NegativeKeywords` (array)
+  - `LeftistKeywords` (array)
+  - `RightistKeywords` (array)
+  - `SentimentScore` (percentage object with `optimistic`, `pessimistic`, `neutral`)
+  - `PoliticalLeanScore` (percentage object with `leftist`, `rightist`, `neutral`)
+
+`SentimentScore` and `PoliticalLeanScore` are derived from keyword list counts using a smoothed formula.
 
 ## Category Assignment
 
-Hybrid strategy:
+Categories are assigned by the Groq enrichment call and constrained to this taxonomy.
 
-1. Map feed/source tags into app taxonomy.
-2. Fallback to keyword rules using title + summary + body.
-3. If nothing matches, default category is `World News`.
+If Groq analysis fails after retries, category falls back to `World News` and can be retried later via backfill.
 
 Taxonomy:
 
@@ -117,6 +128,13 @@ MONGODB_COLLECTION_NAME=articles
 LOOKBACK_DAYS_IF_EMPTY=5
 HTTP_TIMEOUT_SECONDS=15
 USER_AGENT=NewsApp-RSS-Ingestor/1.0 (+https://example.local)
+GROQ_API_KEY=...
+GROQ_MODEL=llama-3.1-8b-instant
+GROQ_ENDPOINT=https://api.groq.com/openai/v1/chat/completions
+GROQ_TIMEOUT_SECONDS=30
+GROQ_MAX_RETRIES=3
+GROQ_RETRY_DELAY_SECONDS=2
+GROQ_CALL_SPACING_SECONDS=5
 ```
 
 ## Run
@@ -125,8 +143,21 @@ USER_AGENT=NewsApp-RSS-Ingestor/1.0 (+https://example.local)
 python rss_ingestor.py
 ```
 
+Backfill existing Mongo documents with missing enrichment fields:
+
+```bash
+python rss_ingestor.py --mode backfill
+```
+
+Run ingest first, then backfill in one command:
+
+```bash
+python rss_ingestor.py --mode both
+```
+
 ## Notes
 
 - Body extraction is best-effort; if unavailable, `body` is stored as empty.
 - Image URL extraction is best-effort from feed metadata and page metadata.
 - Feed outages are non-fatal; the script continues with other sources.
+- Groq enrichment retries on parsing/API failures and enforces at least 5 seconds between Groq API calls.
