@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:newsapp/models/analytics_model.dart';
 import 'package:newsapp/screens/auth_options_screen.dart';
 import 'package:newsapp/screens/login_screen.dart';
 import 'package:newsapp/screens/onboarding_screen.dart';
 import 'package:newsapp/screens/signup_screen.dart';
 import 'package:newsapp/screens/preferences_screen.dart';
 import 'package:newsapp/screens/home_screen.dart';
+import 'package:newsapp/screens/explore_screen.dart';
 import 'package:newsapp/screens/article_detail_screen.dart';
 import 'package:newsapp/screens/analytics_screen.dart';
 import 'package:newsapp/screens/settings_screen.dart';
@@ -55,6 +59,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   String _currentScreen = 'auth_options';
   Article? _selectedArticle;
+  String _articleSourceScreen = 'home';
   final List<String> _selectedTopics = [];
   String? _currentUsername;
   bool _isEditingPreferences = false;
@@ -74,6 +79,7 @@ class _AppShellState extends State<AppShell> {
         });
         UserSessionService.setUsername(username);
         UserSessionService.setPreferences(user?.profilePreferences);
+        UserSessionService.setAnalytics(user?.analytics ?? const UserAnalytics());
       } else {
         setState(() {
           _currentUsername = username;
@@ -81,6 +87,7 @@ class _AppShellState extends State<AppShell> {
         });
         UserSessionService.setUsername(username);
         UserSessionService.setPreferences(null);
+        UserSessionService.setAnalytics(const UserAnalytics());
       }
     } catch (e) {
       debugPrint('Error during login: $e');
@@ -105,6 +112,9 @@ class _AppShellState extends State<AppShell> {
       _selectedTopics.addAll(preferences.preferredNewsCategories);
     });
     UserSessionService.setPreferences(preferences);
+    UserSessionService.setAnalytics(
+      UserSessionService.currentAnalytics ?? const UserAnalytics(),
+    );
   }
 
   void _handleSignupSuccess(String username) {
@@ -114,6 +124,7 @@ class _AppShellState extends State<AppShell> {
     });
     UserSessionService.setUsername(username);
     UserSessionService.setPreferences(null);
+    UserSessionService.setAnalytics(const UserAnalytics());
   }
 
   void _handlePreferencesSet(ProfilePreferences preferences) {
@@ -127,15 +138,28 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _handleArticleClick(Article article) {
+    final sourceScreen = _currentScreen;
+    final cached = UserSessionService.currentAnalytics ?? const UserAnalytics();
+    final optimistic = cached.recordArticleClick(article);
+    UserSessionService.setAnalytics(optimistic);
+
+    unawaited(
+      AuthService.recordArticleClick(article).then(UserSessionService.setAnalytics).catchError((error, stack) {
+        debugPrint('Failed to persist analytics update: $error');
+      }),
+    );
+
     setState(() {
+      _articleSourceScreen = sourceScreen;
       _selectedArticle = article;
       _currentScreen = 'article';
     });
   }
 
-  void _handleBackToHome() {
+  void _handleBackFromArticle() {
+    final nextScreen = _articleSourceScreen;
     setState(() {
-      _currentScreen = 'home';
+      _currentScreen = nextScreen;
       _selectedArticle = null;
     });
   }
@@ -227,16 +251,18 @@ class _AppShellState extends State<AppShell> {
         );
       case 'article':
         return ArticleDetailScreen(
-          onBack: _handleBackToHome,
+          onBack: _handleBackFromArticle,
           article: _selectedArticle,
         );
       case 'explore':
-        return HomeScreen(
+        return ExploreScreen(
           onArticleClick: _handleArticleClick,
           onOpenSettings: () => _handleNavigate('settings'),
         );
       case 'analytics':
-        return const AnalyticsScreen();
+        return AnalyticsScreen(
+          onStartBrowsing: () => _handleNavigate('home'),
+        );
       case 'settings':
         return SettingsScreen(
           onEditPreferences: _currentUsername != null

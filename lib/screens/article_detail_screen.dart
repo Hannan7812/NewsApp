@@ -1,6 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'dart:math' as math;
 import 'package:newsapp/models/article.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+const Color _sentimentPositiveColor = Color(0xFF16A34A);
+const Color _sentimentNegativeColor = Color(0xFFDC2626);
+const Color _sentimentNeutralColor = Color(0xFF64748B);
+const Color _politicalLeftColor = Color(0xFF2563EB);
+const Color _politicalRightColor = Color(0xFFF97316);
+const Color _politicalNeutralColor = Color(0xFF64748B);
 
 class ArticleDetailScreen extends StatelessWidget {
   final VoidCallback onBack;
@@ -28,6 +38,17 @@ class ArticleDetailScreen extends StatelessWidget {
 
     final currentArticle = article!;
     final highlightDefinitions = _buildHighlightDefinitions(currentArticle);
+    final contentForHighlights = [
+      currentArticle.displaySummary,
+      currentArticle.displayBody,
+      if (currentArticle.link != null && currentArticle.link!.trim().isNotEmpty)
+        currentArticle.link!,
+      if (currentArticle.rawTags.isNotEmpty) currentArticle.rawTags.join(', '),
+    ].join('\n');
+    final activeHighlightDefinitions = _filterActiveHighlightDefinitions(
+      content: contentForHighlights,
+      definitions: highlightDefinitions,
+    );
 
     return Scaffold(
       body: SafeArea(
@@ -50,7 +71,7 @@ class ArticleDetailScreen extends StatelessWidget {
                   IconButton(
                     icon: const Icon(Icons.open_in_new),
                     color: const Color(0xFF1A2B48),
-                    onPressed: () {},
+                    onPressed: () => _openArticleLink(currentArticle.link),
                   ),
                 ],
               ),
@@ -129,8 +150,8 @@ class ArticleDetailScreen extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 20),
-                        if (highlightDefinitions.isNotEmpty) ...[
-                          _HighlightLegend(definitions: highlightDefinitions),
+                        if (activeHighlightDefinitions.isNotEmpty) ...[
+                          _HighlightLegend(definitions: activeHighlightDefinitions),
                           const SizedBox(height: 20),
                         ],
                         if (currentArticle.categories.isNotEmpty) ...[
@@ -161,24 +182,24 @@ class ArticleDetailScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 20),
                         ],
+                        _ArticleSignalsSection(article: currentArticle),
+                        const SizedBox(height: 14),
                         _SectionCard(
                           title: 'Summary',
                           content: currentArticle.displaySummary,
-                          highlightDefinitions: highlightDefinitions,
+                          highlightDefinitions: activeHighlightDefinitions,
                         ),
                         const SizedBox(height: 14),
                         _SectionCard(
                           title: 'Article',
                           content: currentArticle.displayBody,
-                          highlightDefinitions: highlightDefinitions,
+                          highlightDefinitions: activeHighlightDefinitions,
                         ),
                         if (currentArticle.link != null &&
                             currentArticle.link!.trim().isNotEmpty) ...[
                           const SizedBox(height: 14),
-                          _SectionCard(
-                            title: 'Source URL',
-                            content: currentArticle.link!,
-                            highlightDefinitions: highlightDefinitions,
+                          _SourceUrlCard(
+                            url: currentArticle.link!,
                           ),
                         ],
                         if (currentArticle.rawTags.isNotEmpty) ...[
@@ -186,7 +207,7 @@ class ArticleDetailScreen extends StatelessWidget {
                           _SectionCard(
                             title: 'Raw Tags',
                             content: currentArticle.rawTags.join(', '),
-                            highlightDefinitions: highlightDefinitions,
+                            highlightDefinitions: activeHighlightDefinitions,
                           ),
                         ],
                         const SizedBox(height: 30),
@@ -289,6 +310,413 @@ class _SectionCard extends StatelessWidget {
   }
 }
 
+class _SourceUrlCard extends StatelessWidget {
+  final String url;
+
+  const _SourceUrlCard({required this.url});
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmedUrl = url.trim();
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        color: Colors.white,
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Source URL',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF1A2B48),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => _openArticleLink(trimmedUrl),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.link,
+                      size: 16,
+                      color: Color(0xFF2563EB),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        trimmedUrl,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF2563EB),
+                          decoration: TextDecoration.underline,
+                          decorationColor: Color(0xFF2563EB),
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton.icon(
+                onPressed: () => _copyToClipboard(context, trimmedUrl),
+                icon: const Icon(Icons.copy, size: 16),
+                label: const Text('Copy link'),
+              ),
+              const SizedBox(width: 6),
+              FilledButton.tonalIcon(
+                onPressed: () => _openArticleLink(trimmedUrl),
+                icon: const Icon(Icons.open_in_new, size: 16),
+                label: const Text('Open'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ArticleSignalsSection extends StatelessWidget {
+  final Article article;
+
+  const _ArticleSignalsSection({required this.article});
+
+  @override
+  Widget build(BuildContext context) {
+    final sentimentSlices = _buildSentimentSlices(article);
+    final politicalSlices = _buildPoliticalSlices(article);
+    final dominantSentiment = _dominantSlice(sentimentSlices);
+    final dominantPolitical = _dominantSlice(politicalSlices);
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        color: const Color(0xFFF8FAFC),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Article Signals',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF1A2B48),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Quickly understand emotional tone and political framing at a glance.',
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(0xFF64748B),
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _DetailedSignalCard(
+            title: 'Sentiment Distribution',
+            icon: Icons.mood,
+            slices: sentimentSlices,
+            dominantLabel: dominantSentiment?.label ?? 'Unknown',
+          ),
+          const SizedBox(height: 12),
+          _DetailedSignalCard(
+            title: 'Political Lean Distribution',
+            icon: Icons.balance,
+            slices: politicalSlices,
+            dominantLabel: dominantPolitical?.label ?? 'Unknown',
+          ),
+          const SizedBox(height: 12),
+          _MetaPill(
+            icon: Icons.category,
+            text: 'Categories: ${article.categories.isEmpty ? 'N/A' : article.categories.length}',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailedSignalCard extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final List<_ScoreSlice> slices;
+  final String dominantLabel;
+
+  const _DetailedSignalCard({
+    required this.title,
+    required this.icon,
+    required this.slices,
+    required this.dominantLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(icon, size: 16, color: const Color(0xFF1A2B48)),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1A2B48),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                dominantLabel,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF334155),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Center(
+            child: _SignalDonut(
+              slices: slices,
+              centerLabel: dominantLabel,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _SegmentedBar(slices: slices, height: 10),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: slices
+                .map(
+                  (slice) => Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      color: slice.color.withValues(alpha: 0.12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: slice.color,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${slice.label} ${_toPercent(slice.value)}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: slice.color,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetaPill extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const _MetaPill({
+    required this.icon,
+    required this.text,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: const Color(0xFF64748B)),
+          const SizedBox(width: 6),
+          Text(
+            text,
+            style: const TextStyle(
+              fontSize: 11,
+              color: Color(0xFF334155),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SignalDonut extends StatelessWidget {
+  final List<_ScoreSlice> slices;
+  final String centerLabel;
+
+  const _SignalDonut({
+    required this.slices,
+    required this.centerLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dominant = _dominantSlice(slices);
+    return SizedBox(
+      width: 130,
+      height: 130,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CustomPaint(
+            size: const Size(130, 130),
+            painter: _DonutChartPainter(slices: slices),
+          ),
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white,
+              border: Border.all(
+                color: const Color(0xFFE2E8F0),
+              ),
+            ),
+            padding: const EdgeInsets.all(6),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  centerLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: dominant?.color ?? const Color(0xFF334155),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  dominant == null ? '0%' : _toPercent(dominant.value),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DonutChartPainter extends CustomPainter {
+  final List<_ScoreSlice> slices;
+
+  const _DonutChartPainter({required this.slices});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (slices.isEmpty) {
+      return;
+    }
+
+    final strokeWidth = size.width * 0.2;
+    final rect = Offset.zero & size;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.butt;
+
+    var startAngle = -math.pi / 2;
+    for (final slice in slices) {
+      final sweep = (slice.value.clamp(0.0, 1.0)) * math.pi * 2;
+      if (sweep <= 0) {
+        continue;
+      }
+      paint.color = slice.color;
+      canvas.drawArc(rect, startAngle, sweep, false, paint);
+      startAngle += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DonutChartPainter oldDelegate) {
+    if (oldDelegate.slices.length != slices.length) {
+      return true;
+    }
+
+    for (var i = 0; i < slices.length; i++) {
+      final old = oldDelegate.slices[i];
+      final current = slices[i];
+      if (old.value != current.value || old.color != current.color) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+}
+
 enum _HighlightKind {
   positive,
   negative,
@@ -326,7 +754,7 @@ class _HighlightDefinition {
       case _HighlightKind.category:
         return 'Topic category';
       case _HighlightKind.entity:
-        return 'Named entity';
+        return 'Key entity';
       case _HighlightKind.tag:
         return 'Tagged keyword';
     }
@@ -347,7 +775,7 @@ class _HighlightDefinition {
       case _HighlightKind.category:
         return 'This keyword is one of the detected article categories.';
       case _HighlightKind.entity:
-        return 'This keyword is a detected person, place, organization, or entity.';
+        return 'This keyword is a key entity extracted for this article.';
       case _HighlightKind.tag:
         return 'This keyword came from the article tags.';
     }
@@ -664,12 +1092,20 @@ void _showHighlightInfo(
                 ),
               ),
               const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Close'),
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (definition.kind == _HighlightKind.entity)
+                    TextButton.icon(
+                      onPressed: () => _openGoogleSearch(keyword),
+                      icon: const Icon(Icons.search),
+                      label: const Text('Search Google'),
+                    ),
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: const Text('Close'),
+                  ),
+                ],
               ),
             ],
           ),
@@ -699,125 +1135,48 @@ List<_HighlightDefinition> _buildHighlightDefinitions(Article article) {
     addKeyword(category, _HighlightKind.category);
   }
 
-  // Fallback inference from visible article text when structured metadata is sparse.
-  final searchableText = [
-    article.displayTitle,
-    article.displaySummary,
-    article.displayBody,
-  ].join(' ');
-
-  for (final keyword in _findLexiconMatches(searchableText, _positiveLexicon)) {
+  for (final keyword in article.positiveKeywords) {
     addKeyword(keyword, _HighlightKind.positive);
   }
 
-  for (final keyword in _findLexiconMatches(searchableText, _negativeLexicon)) {
+  for (final keyword in article.negativeKeywords) {
     addKeyword(keyword, _HighlightKind.negative);
   }
 
-  for (final keyword in _findLexiconMatches(searchableText, _leftLexicon)) {
+  for (final keyword in article.leftistKeywords) {
     addKeyword(keyword, _HighlightKind.left);
   }
 
-  for (final keyword in _findLexiconMatches(searchableText, _rightLexicon)) {
+  for (final keyword in article.rightistKeywords) {
     addKeyword(keyword, _HighlightKind.right);
   }
 
-  for (final keyword in _findLexiconMatches(searchableText, _neutralLexicon)) {
-    addKeyword(keyword, _HighlightKind.neutral);
-  }
-
-  for (final entity in article.insights?.keyNamedEntities ?? const <String>[]) {
+  for (final entity in article.keyEntities) {
     addKeyword(entity, _HighlightKind.entity);
-  }
-
-  final sentiment = article.insights?.sentiment.toLowerCase().trim();
-  if (sentiment == 'optimistic' || sentiment == 'positive') {
-    addKeyword('optimistic', _HighlightKind.positive);
-    addKeyword('positive', _HighlightKind.positive);
-  } else if (sentiment == 'pessimistic' || sentiment == 'negative') {
-    addKeyword('pessimistic', _HighlightKind.negative);
-    addKeyword('negative', _HighlightKind.negative);
-  } else if (sentiment == 'neutral') {
-    addKeyword('neutral', _HighlightKind.neutral);
-  }
-
-  final leaning = article.insights?.politicalLeaning.toLowerCase().trim();
-  if (leaning == 'left') {
-    addKeyword('left', _HighlightKind.left);
-    addKeyword('left-leaning', _HighlightKind.left);
-  } else if (leaning == 'right') {
-    addKeyword('right', _HighlightKind.right);
-    addKeyword('right-leaning', _HighlightKind.right);
-  } else if (leaning == 'neutral' || leaning == 'center') {
-    addKeyword('neutral', _HighlightKind.neutral);
-    addKeyword('center', _HighlightKind.neutral);
-  }
-
-  for (final rawTag in article.rawTags) {
-    final trimmed = rawTag.trim();
-    if (trimmed.isEmpty) {
-      continue;
-    }
-
-    final parts = trimmed.split(':');
-    if (parts.length >= 2) {
-      final prefix = parts.first.toLowerCase().trim();
-      final value = parts.sublist(1).join(':').trim();
-      final lowerValue = value.toLowerCase();
-
-      if (prefix.contains('sentiment') || prefix.contains('tone') || prefix.contains('polarity')) {
-        if (lowerValue == 'positive' || lowerValue == 'optimistic') {
-          addKeyword(value, _HighlightKind.positive);
-        } else if (lowerValue == 'negative' || lowerValue == 'pessimistic') {
-          addKeyword(value, _HighlightKind.negative);
-        } else {
-          addKeyword(value, _HighlightKind.neutral);
-        }
-        continue;
-      }
-
-      if (prefix.contains('lean') || prefix.contains('bias') || prefix.contains('political')) {
-        if (lowerValue == 'left') {
-          addKeyword(value, _HighlightKind.left);
-        } else if (lowerValue == 'right') {
-          addKeyword(value, _HighlightKind.right);
-        } else {
-          addKeyword(value, _HighlightKind.neutral);
-        }
-        continue;
-      }
-
-      if (prefix.contains('category') || prefix.contains('topic')) {
-        addKeyword(value, _HighlightKind.category);
-        continue;
-      }
-
-      addKeyword(value, _HighlightKind.tag);
-      continue;
-    }
-
-    addKeyword(trimmed, _HighlightKind.tag);
   }
 
   return unique.values.toList();
 }
 
-Set<String> _findLexiconMatches(String text, Set<String> lexicon) {
-  final lowerText = text.toLowerCase();
-  final matches = <String>{};
+List<_HighlightDefinition> _filterActiveHighlightDefinitions({
+  required String content,
+  required List<_HighlightDefinition> definitions,
+}) {
+  final lowerContent = content.toLowerCase();
+  final active = <_HighlightDefinition>[];
 
-  for (final candidate in lexicon) {
-    final normalized = candidate.trim().toLowerCase();
-    if (normalized.isEmpty) {
+  for (final definition in definitions) {
+    final keyword = definition.keyword.trim();
+    if (keyword.isEmpty) {
       continue;
     }
 
-    if (_containsWholeWord(lowerText, normalized)) {
-      matches.add(candidate);
+    if (_containsWholeWord(lowerContent, keyword.toLowerCase())) {
+      active.add(definition);
     }
   }
 
-  return matches;
+  return active;
 }
 
 bool _containsWholeWord(String text, String keyword) {
@@ -852,76 +1211,222 @@ bool _isWordCodeUnit(int charCode) {
   return isNumber || isUpper || isLower;
 }
 
-const Set<String> _positiveLexicon = {
-  'improve',
-  'improved',
-  'growth',
-  'gains',
-  'benefit',
-  'success',
-  'progress',
-  'optimistic',
-  'positive',
-  'breakthrough',
-  'record high',
-  'strong',
-  'stability',
-  'resilient',
-};
+List<_ScoreSlice> _buildSentimentSlices(Article article) {
+  final base = _normalizeScoreMap(
+    map: article.sentimentScore,
+    keys: const ['optimistic', 'pessimistic', 'neutral'],
+    fallbackFromSingle: article.sentiment,
+    aliases: const {
+      'optimistic': ['optimistic', 'positive'],
+      'pessimistic': ['pessimistic', 'negative'],
+      'neutral': ['neutral'],
+    },
+  );
 
-const Set<String> _negativeLexicon = {
-  'crisis',
-  'decline',
-  'loss',
-  'losses',
-  'risk',
-  'threat',
-  'conflict',
-  'violence',
-  'pessimistic',
-  'negative',
-  'failure',
-  'recession',
-  'collapse',
-  'shortage',
-  'outage',
-};
+  return [
+    _ScoreSlice(
+      key: 'optimistic',
+      label: 'Optimistic',
+      value: base['optimistic'] ?? 0.3334,
+      color: _sentimentPositiveColor,
+    ),
+    _ScoreSlice(
+      key: 'pessimistic',
+      label: 'Pessimistic',
+      value: base['pessimistic'] ?? 0.3333,
+      color: _sentimentNegativeColor,
+    ),
+    _ScoreSlice(
+      key: 'neutral',
+      label: 'Neutral',
+      value: base['neutral'] ?? 0.3333,
+      color: _sentimentNeutralColor,
+    ),
+  ];
+}
 
-const Set<String> _leftLexicon = {
-  'welfare',
-  'equity',
-  'social justice',
-  'regulation',
-  'labor union',
-  'public healthcare',
-  'redistribution',
-  'progressive',
-  'green new deal',
-  'collective bargaining',
-};
+List<_ScoreSlice> _buildPoliticalSlices(Article article) {
+  final base = _normalizeScoreMap(
+    map: article.politicalLeanScore,
+    keys: const ['leftist', 'rightist', 'neutral'],
+    fallbackFromSingle: article.politicalLean,
+    aliases: const {
+      'leftist': ['left', 'leftist'],
+      'rightist': ['right', 'rightist'],
+      'neutral': ['neutral', 'center'],
+    },
+  );
 
-const Set<String> _rightLexicon = {
-  'tax cuts',
-  'border security',
-  'free market',
-  'deregulation',
-  'traditional values',
-  'private sector',
-  'fiscal conservatism',
-  'law and order',
-  'small government',
-  'national sovereignty',
-};
+  return [
+    _ScoreSlice(
+      key: 'leftist',
+      label: 'Left',
+      value: base['leftist'] ?? 0.3334,
+      color: _politicalLeftColor,
+    ),
+    _ScoreSlice(
+      key: 'neutral',
+      label: 'Neutral',
+      value: base['neutral'] ?? 0.3333,
+      color: _politicalNeutralColor,
+    ),
+    _ScoreSlice(
+      key: 'rightist',
+      label: 'Right',
+      value: base['rightist'] ?? 0.3333,
+      color: _politicalRightColor,
+    ),
+  ];
+}
 
-const Set<String> _neutralLexicon = {
-  'according to',
-  'reported',
-  'stated',
-  'analysis',
-  'data',
-  'officials',
-  'sources',
-  'estimate',
-  'neutral',
-  'center',
-};
+Map<String, double> _normalizeScoreMap({
+  required Map<String, double> map,
+  required List<String> keys,
+  required String? fallbackFromSingle,
+  required Map<String, List<String>> aliases,
+}) {
+  double valueFromAliases(List<String> options) {
+    for (final key in options) {
+      final found = map[key];
+      if (found != null && found >= 0) {
+        return found;
+      }
+    }
+    return 0;
+  }
+
+  final raw = <String, double>{};
+  for (final key in keys) {
+    raw[key] = valueFromAliases(aliases[key] ?? [key]);
+  }
+
+  final total = raw.values.fold<double>(0, (sum, value) => sum + value);
+  if (total > 0) {
+    return raw.map((key, value) => MapEntry(key, value / total));
+  }
+
+  final normalizedFallback = (fallbackFromSingle ?? '').toLowerCase().trim();
+  if (normalizedFallback.isNotEmpty) {
+    for (final key in keys) {
+      final matches = aliases[key] ?? [key];
+      if (matches.contains(normalizedFallback)) {
+        return {
+          for (final item in keys) item: item == key ? 1.0 : 0.0,
+        };
+      }
+    }
+  }
+
+  final equalShare = 1 / keys.length;
+  return {
+    for (final key in keys) key: equalShare,
+  };
+}
+
+class _SegmentedBar extends StatelessWidget {
+  final List<_ScoreSlice> slices;
+  final double height;
+
+  const _SegmentedBar({
+    required this.slices,
+    this.height = 8,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: SizedBox(
+        height: height,
+        child: Row(
+          children: slices
+              .map(
+                (slice) => Expanded(
+                  flex: (slice.value * 1000).round().clamp(1, 100000),
+                  child: ColoredBox(color: slice.color),
+                ),
+              )
+              .toList(),
+        ),
+      ),
+    );
+  }
+}
+
+class _ScoreSlice {
+  final String key;
+  final String label;
+  final double value;
+  final Color color;
+
+  const _ScoreSlice({
+    required this.key,
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+}
+
+_ScoreSlice? _dominantSlice(List<_ScoreSlice> slices) {
+  if (slices.isEmpty) {
+    return null;
+  }
+
+  var current = slices.first;
+  for (var i = 1; i < slices.length; i++) {
+    if (slices[i].value > current.value) {
+      current = slices[i];
+    }
+  }
+  return current;
+}
+
+String _toPercent(double ratio) {
+  final value = (ratio * 100).clamp(0, 100);
+  return '${value.toStringAsFixed(0)}%';
+}
+
+Future<void> _openArticleLink(String? link) async {
+  final trimmed = (link ?? '').trim();
+  if (trimmed.isEmpty) {
+    return;
+  }
+
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null) {
+    return;
+  }
+
+  await launchUrl(uri, mode: LaunchMode.externalApplication);
+}
+
+Future<void> _openGoogleSearch(String keyword) async {
+  final trimmed = keyword.trim();
+  if (trimmed.isEmpty) {
+    return;
+  }
+
+  final uri = Uri.parse(
+    'https://www.google.com/search?q=${Uri.encodeQueryComponent(trimmed)}',
+  );
+  await launchUrl(uri, mode: LaunchMode.externalApplication);
+}
+
+Future<void> _copyToClipboard(BuildContext context, String value) async {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) {
+    return;
+  }
+
+  await Clipboard.setData(ClipboardData(text: trimmed));
+  if (!context.mounted) {
+    return;
+  }
+
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text('Link copied to clipboard'),
+      duration: Duration(seconds: 2),
+    ),
+  );
+}

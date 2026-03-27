@@ -7,6 +7,11 @@ import 'package:newsapp/models/article.dart';
 
 class ArticleService {
   static const Duration _timeout = Duration(seconds: 15);
+  static final Map<String, List<Article>> _sessionFeedCache =
+      <String, List<Article>>{};
+  static Set<String> _exploreSelectedCategories = <String>{};
+  static bool _exploreHasQueried = false;
+  static List<Article>? _exploreLastResults;
 
   static String get _baseUrl {
     const configured = String.fromEnvironment('NEWS_API_BASE_URL');
@@ -64,5 +69,83 @@ class ArticleService {
         .map(Article.fromApi)
         .where((article) => article.id.isNotEmpty)
         .toList();
+  }
+
+  static Future<List<Article>> fetchFeedWithSessionCache({
+    required List<String> preferredCategories,
+    int limit = 20,
+    bool forceRefresh = false,
+  }) async {
+    final cacheKey = _buildCacheKey(
+      preferredCategories: preferredCategories,
+      limit: limit,
+    );
+
+    if (!forceRefresh && _sessionFeedCache.containsKey(cacheKey)) {
+      return _sessionFeedCache[cacheKey]!;
+    }
+
+    final latest = await fetchFeed(
+      preferredCategories: preferredCategories,
+      limit: limit,
+    );
+    _sessionFeedCache[cacheKey] = latest;
+    return latest;
+  }
+
+  static void clearSessionCache() {
+    _sessionFeedCache.clear();
+    _exploreSelectedCategories = <String>{};
+    _exploreHasQueried = false;
+    _exploreLastResults = null;
+  }
+
+  static Set<String> get exploreSelectedCategories =>
+      Set<String>.from(_exploreSelectedCategories);
+
+  static bool get exploreHasQueried => _exploreHasQueried;
+
+  static List<Article>? get exploreLastResults => _exploreLastResults == null
+      ? null
+      : List<Article>.from(_exploreLastResults!);
+
+  static void setExploreSelectedCategories(Set<String> categories) {
+    _exploreSelectedCategories = Set<String>.from(categories);
+  }
+
+  static void setExploreResultState({
+    required Set<String> selectedCategories,
+    required List<Article> results,
+  }) {
+    _exploreSelectedCategories = Set<String>.from(selectedCategories);
+    _exploreHasQueried = true;
+    _exploreLastResults = List<Article>.from(results);
+  }
+
+  static void markExploreQueriedWithoutResult() {
+    _exploreHasQueried = true;
+  }
+
+  static String buildFeedKey({
+    required List<String> preferredCategories,
+    int limit = 20,
+  }) {
+    return _buildCacheKey(
+      preferredCategories: preferredCategories,
+      limit: limit,
+    );
+  }
+
+  static String _buildCacheKey({
+    required List<String> preferredCategories,
+    required int limit,
+  }) {
+    final normalized = preferredCategories
+        .map((category) => category.trim().toLowerCase())
+        .where((category) => category.isNotEmpty)
+        .toList()
+      ..sort();
+
+    return 'limit=$limit|categories=${normalized.join(',')}';
   }
 }

@@ -10,20 +10,19 @@ class Article {
   final String? summary;
   final String? body;
   final List<String> categories;
+  final String? categorySource;
   final List<String> rawTags;
   final DateTime? publishedAt;
   final DateTime? fetchedAt;
-
-  // Legacy fields kept for compatibility with existing dummy data.
-  final String? headline;
-  final String? content;
-  final String? publicationDate;
-  final String? author;
-  final ArticleInsights? insights;
-  final String? thumbnail;
-  final String? badge;
-  final String? badgeType;
-  final ArticleSpectrum? spectrum;
+  final String? politicalLean;
+  final String? sentiment;
+  final List<String> keyEntities;
+  final List<String> positiveKeywords;
+  final List<String> negativeKeywords;
+  final List<String> leftistKeywords;
+  final List<String> rightistKeywords;
+  final Map<String, double> sentimentScore;
+  final Map<String, double> politicalLeanScore;
 
   Article({
     required this.id,
@@ -35,18 +34,19 @@ class Article {
     this.summary,
     this.body,
     this.categories = const [],
+    this.categorySource,
     this.rawTags = const [],
     this.publishedAt,
     this.fetchedAt,
-    this.headline,
-    this.content,
-    this.publicationDate,
-    this.author,
-    this.insights,
-    this.thumbnail,
-    this.badge,
-    this.badgeType,
-    this.spectrum,
+    this.politicalLean,
+    this.sentiment,
+    this.keyEntities = const [],
+    this.positiveKeywords = const [],
+    this.negativeKeywords = const [],
+    this.leftistKeywords = const [],
+    this.rightistKeywords = const [],
+    this.sentimentScore = const {},
+    this.politicalLeanScore = const {},
   });
 
   factory Article.fromApi(Map<String, dynamic> map) {
@@ -69,6 +69,22 @@ class Article {
           .toList();
     }
 
+    Map<String, double> parseScoreMap(dynamic value) {
+      if (value is! Map) {
+        return const {};
+      }
+
+      final parsed = <String, double>{};
+      value.forEach((key, rawValue) {
+        final parsedValue = double.tryParse(rawValue?.toString() ?? '');
+        if (parsedValue != null) {
+          parsed[key.toString()] = parsedValue;
+        }
+      });
+
+      return parsed;
+    }
+
     final title = (map['title'] ?? '').toString().trim();
     final summary = (map['summary'] ?? '').toString().trim();
     final body = (map['body'] ?? '').toString().trim();
@@ -85,63 +101,35 @@ class Article {
       summary: summary,
       body: body,
       categories: parseStringList(map['categories']),
+      categorySource: (map['category_source'] ?? '').toString().trim(),
       rawTags: parseStringList(map['raw_tags']),
       publishedAt: tryParseDate(map['published_at']),
       fetchedAt: tryParseDate(map['fetched_at']),
-
-      // Maintain compatibility with existing UI bindings.
-      headline: title,
-      content: body.isNotEmpty ? body : summary,
-      publicationDate: null,
-      author: (map['source'] ?? '').toString().trim(),
-      insights: null,
-      thumbnail: (map['image_url'] ?? '').toString().trim(),
-      badge: null,
-      badgeType: null,
-      spectrum: null,
+      politicalLean: (map['political-lean'] ?? '').toString().trim(),
+      sentiment: (map['sentiment'] ?? '').toString().trim(),
+      keyEntities: parseStringList(map['Key-entities']),
+      positiveKeywords: parseStringList(map['PositiveKeywords']),
+      negativeKeywords: parseStringList(map['NegativeKeywords']),
+      leftistKeywords: parseStringList(map['LeftistKeywords']),
+      rightistKeywords: parseStringList(map['RightistKeywords']),
+      sentimentScore: parseScoreMap(map['SentimentScore']),
+      politicalLeanScore: parseScoreMap(map['PoliticalLeanScore']),
     );
   }
 
   String get displayTitle {
-    final fromTitle = (title ?? '').trim();
-    if (fromTitle.isNotEmpty) {
-      return fromTitle;
-    }
-
-    final fromHeadline = (headline ?? '').trim();
-    if (fromHeadline.isNotEmpty) {
-      return fromHeadline;
-    }
-
-    return 'Untitled article';
+    final value = (title ?? '').trim();
+    return value.isNotEmpty ? value : 'Untitled article';
   }
 
   String get displaySource {
-    final fromSource = (source ?? '').trim();
-    if (fromSource.isNotEmpty) {
-      return fromSource;
-    }
-
-    final fromAuthor = (author ?? '').trim();
-    if (fromAuthor.isNotEmpty) {
-      return fromAuthor;
-    }
-
-    return 'Unknown source';
+    final value = (source ?? '').trim();
+    return value.isNotEmpty ? value : 'Unknown source';
   }
 
   String? get displayImageUrl {
-    final mainImage = (imageUrl ?? '').trim();
-    if (mainImage.isNotEmpty) {
-      return mainImage;
-    }
-
-    final thumb = (thumbnail ?? '').trim();
-    if (thumb.isNotEmpty) {
-      return thumb;
-    }
-
-    return null;
+    final value = (imageUrl ?? '').trim();
+    return value.isNotEmpty ? value : null;
   }
 
   String get displaySummary {
@@ -150,28 +138,14 @@ class Article {
       return summaryValue;
     }
 
-    final contentValue = (content ?? '').trim();
-    if (contentValue.isNotEmpty) {
-      return contentValue;
-    }
-
     final bodyValue = (body ?? '').trim();
-    if (bodyValue.isNotEmpty) {
-      return bodyValue;
-    }
-
-    return 'No summary available.';
+    return bodyValue.isNotEmpty ? bodyValue : 'No summary available.';
   }
 
   String get displayBody {
     final bodyValue = (body ?? '').trim();
     if (bodyValue.isNotEmpty) {
       return bodyValue;
-    }
-
-    final contentValue = (content ?? '').trim();
-    if (contentValue.isNotEmpty) {
-      return contentValue;
     }
 
     final summaryValue = (summary ?? '').trim();
@@ -183,11 +157,6 @@ class Article {
   }
 
   String get displayPublishedAt {
-    final explicitPublicationDate = (publicationDate ?? '').trim();
-    if (explicitPublicationDate.isNotEmpty) {
-      return explicitPublicationDate;
-    }
-
     if (publishedAt == null) {
       return 'Date unavailable';
     }
@@ -210,54 +179,4 @@ class Article {
     final local = publishedAt!.toLocal();
     return '${local.day} ${monthNames[local.month - 1]}, ${local.year}';
   }
-}
-
-class ArticleInsights {
-  final String politicalLeaning; // "Left", "Neutral", "Right"
-  final String sentiment; // "Optimistic", "Neutral", "Pessimistic"
-  final List<String> keyNamedEntities;
-  final String summary;
-  final String outletHistory;
-
-  ArticleInsights({
-    required this.politicalLeaning,
-    required this.sentiment,
-    required this.keyNamedEntities,
-    required this.summary,
-    required this.outletHistory,
-  });
-}
-
-class BiasDistribution {
-  final int left;
-  final int center;
-  final int right;
-
-  BiasDistribution({
-    required this.left,
-    required this.center,
-    required this.right,
-  });
-}
-
-class ArticleSource {
-  final String source;
-  final String headline;
-
-  ArticleSource({
-    required this.source,
-    required this.headline,
-  });
-}
-
-class ArticleSpectrum {
-  final List<ArticleSource> left;
-  final List<ArticleSource> center;
-  final List<ArticleSource> right;
-
-  ArticleSpectrum({
-    required this.left,
-    required this.center,
-    required this.right,
-  });
 }

@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
+import 'package:newsapp/models/analytics_model.dart';
+import 'package:newsapp/models/article.dart';
 import 'package:newsapp/models/user_model.dart';
 
 class AuthService {
@@ -45,6 +47,7 @@ class AuthService {
         'email': email,
         'passwordHash': '',
         'profilePreferences': _serializeProfilePreferences(defaultPreferences),
+        'analytics': _serializeAnalytics(const UserAnalytics()),
         'preferencesSet': false,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
@@ -97,6 +100,7 @@ class AuthService {
           'email': email,
           'passwordHash': '',
           'profilePreferences': _serializeProfilePreferences(defaultPreferences),
+          'analytics': _serializeAnalytics(const UserAnalytics()),
           'preferencesSet': false,
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
@@ -226,6 +230,32 @@ class AuthService {
     });
   }
 
+  static Future<UserAnalytics> recordArticleClick(Article article) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) {
+      throw Exception('No authenticated user');
+    }
+
+    final userDocRef = _firestore.collection(_usersCollection).doc(currentUser.uid);
+    final userDoc = await userDocRef.get();
+    if (!userDoc.exists) {
+      throw Exception('User profile not found');
+    }
+
+    final data = userDoc.data() ?? {};
+    final existingAnalytics = _deserializeAnalytics(
+      Map<String, dynamic>.from(data['analytics'] ?? {}),
+    );
+    final updatedAnalytics = existingAnalytics.recordArticleClick(article);
+
+    await userDocRef.update({
+      'analytics': _serializeAnalytics(updatedAnalytics),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    return updatedAnalytics;
+  }
+
   /// Helper method to serialize ProfilePreferences to a map
   static Map<String, dynamic> _serializeProfilePreferences(
     ProfilePreferences prefs,
@@ -257,6 +287,14 @@ class AuthService {
     );
   }
 
+  static Map<String, dynamic> _serializeAnalytics(UserAnalytics analytics) {
+    return analytics.toMap();
+  }
+
+  static UserAnalytics _deserializeAnalytics(Map<String, dynamic>? data) {
+    return UserAnalytics.fromMap(data);
+  }
+
   /// Helper method to convert Firestore document to User model
   static User _documentToUser(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
@@ -267,6 +305,9 @@ class AuthService {
       passwordHash: data['passwordHash'] ?? '',
       profilePreferences:
           _deserializeProfilePreferences(data['profilePreferences']),
+      analytics: _deserializeAnalytics(
+        Map<String, dynamic>.from(data['analytics'] ?? {}),
+      ),
       preferencesSet: data['preferencesSet'] ?? false,
     );
   }

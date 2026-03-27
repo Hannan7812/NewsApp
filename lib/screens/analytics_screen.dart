@@ -1,15 +1,48 @@
 import 'package:flutter/material.dart';
+import 'package:newsapp/models/analytics_model.dart';
+import 'package:newsapp/services/user_session_service.dart';
 
 class AnalyticsScreen extends StatelessWidget {
-  const AnalyticsScreen({super.key});
+  final VoidCallback onStartBrowsing;
+
+  const AnalyticsScreen({
+    super.key,
+    required this.onStartBrowsing,
+  });
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<UserAnalytics?>(
+      valueListenable: UserSessionService.analyticsNotifier,
+      builder: (context, analytics, _) {
+        final resolvedAnalytics = analytics ?? const UserAnalytics();
+        return _AnalyticsContent(
+          analytics: resolvedAnalytics,
+          onStartBrowsing: onStartBrowsing,
+        );
+      },
+    );
+  }
+}
+
+class _AnalyticsContent extends StatelessWidget {
+  final UserAnalytics analytics;
+  final VoidCallback onStartBrowsing;
+
+  const _AnalyticsContent({
+    required this.analytics,
+    required this.onStartBrowsing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final sentimentAverages = analytics.averageSentimentScores;
+    final politicalAverages = analytics.averagePoliticalLeanScores;
+
     return Scaffold(
       body: SafeArea(
         child: CustomScrollView(
           slivers: [
-            // Header
             SliverAppBar(
               backgroundColor: Colors.white,
               elevation: 0,
@@ -39,198 +72,78 @@ class AnalyticsScreen extends StatelessWidget {
                 ],
               ),
             ),
-            // Content
             SliverPadding(
               padding: const EdgeInsets.all(16.0),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
-                  // Quick Stats
-                  _StatCard(
-                    icon: Icons.library_books,
-                    label: 'Articles Read',
-                    value: '247',
-                    color: Colors.blue,
-                  ),
-                  const SizedBox(height: 12),
-                  _StatCard(
-                    icon: Icons.visibility,
-                    label: 'Perspectives Viewed',
-                    value: '156',
-                    color: Colors.purple,
-                  ),
-                  const SizedBox(height: 12),
-                  _StatCard(
-                    icon: Icons.trending_up,
-                    label: 'Balance Score',
-                    value: '78%',
-                    color: Colors.green,
-                  ),
+                  if (!analytics.hasAnyData)
+                    _EmptyAnalyticsCard(
+                      onStartBrowsing: onStartBrowsing,
+                    )
+                  else ...[
+                    _StatCard(
+                      icon: Icons.library_books,
+                      label: 'Articles Read',
+                      value: '${analytics.articlesRead}',
+                      color: Colors.blue,
+                      onTap: () => _showAnalyticsInfo(
+                        context,
+                        title: 'Articles Read',
+                        description:
+                            'Total number of article cards you opened.',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _StatCard(
+                      icon: Icons.account_tree,
+                      label: 'Key Entities Read About',
+                      value: '${analytics.keyEntitiesRead}',
+                      color: Colors.deepPurple,
+                      onTap: () => _showAnalyticsInfo(
+                        context,
+                        title: 'Key Entities Read About',
+                        description:
+                            'Sum of key entities extracted from every article you clicked.',
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    _ScoreChartCard(
+                      title: 'My Media Diet: Sentiment',
+                      subtitle:
+                          'Average sentiment distribution across all clicked articles.',
+                      slices: _buildSentimentSlices(sentimentAverages),
+                      onTap: () => _showAnalyticsInfo(
+                        context,
+                        title: 'Sentiment Media Diet',
+                        description:
+                            'This donut chart shows the average sentiment mix in the articles you open.',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _ScoreChartCard(
+                      title: 'My Media Diet: Political Lean',
+                      subtitle:
+                          'Average political-lean distribution across all clicked articles.',
+                      slices: _buildPoliticalSlices(politicalAverages),
+                      onTap: () => _showAnalyticsInfo(
+                        context,
+                        title: 'Political Lean Media Diet',
+                        description:
+                            'This donut chart shows the average political framing mix in what you read.',
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    _BlindspotCard(
+                      categoryCounts: analytics.sortedCategoryCounts,
+                      onHeaderTap: () => _showAnalyticsInfo(
+                        context,
+                        title: 'My Blindspots',
+                        description:
+                            'This section counts how often each category appears in articles you open. Lower counts can reveal reading gaps.',
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 24),
-                  // Media Diet Section
-                  Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      color: Colors.white,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'My Media Diet',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1A2B48),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Distribution of sources you\'ve read',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        // Pie Chart Placeholder
-                        Center(
-                          child: SizedBox(
-                            width: 180,
-                            height: 180,
-                            child: Stack(
-                              children: [
-                                // Donut Chart
-                                CustomPaint(
-                                  painter: DonutChartPainter(),
-                                  size: const Size(180, 180),
-                                ),
-                                // Center text
-                                const Center(
-                                  child: Column(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        '100%',
-                                        style: TextStyle(
-                                          fontSize: 24,
-                                          fontWeight: FontWeight.bold,
-                                          color: Color(0xFF1A2B48),
-                                        ),
-                                      ),
-                                      Text(
-                                        'Total',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: Color(0xFF94A3B8),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        // Legend
-                        const _LegendItem(
-                          color: Colors.blue,
-                          label: 'Left',
-                          value: '42%',
-                        ),
-                        const SizedBox(height: 10),
-                        const _LegendItem(
-                          color: Color(0xFFB0B9C1),
-                          label: 'Center',
-                          value: '28%',
-                        ),
-                        const SizedBox(height: 10),
-                        const _LegendItem(
-                          color: Colors.red,
-                          label: 'Right',
-                          value: '30%',
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  // Blindspot Analysis
-                  Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      color: Colors.white,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Your Blindspots',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1A2B48),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Categories where you missed perspectives',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        // Bar chart items
-                        _BarChartItem(
-                          category: 'Politics',
-                          value: 12,
-                          maxValue: 15,
-                        ),
-                        const SizedBox(height: 16),
-                        _BarChartItem(
-                          category: 'Tech',
-                          value: 8,
-                          maxValue: 15,
-                        ),
-                        const SizedBox(height: 16),
-                        _BarChartItem(
-                          category: 'Business',
-                          value: 15,
-                          maxValue: 15,
-                        ),
-                        const SizedBox(height: 16),
-                        _BarChartItem(
-                          category: 'Health',
-                          value: 5,
-                          maxValue: 15,
-                        ),
-                        const SizedBox(height: 16),
-                        _BarChartItem(
-                          category: 'Science',
-                          value: 7,
-                          maxValue: 15,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 32),
                 ]),
               ),
             ),
@@ -246,66 +159,396 @@ class _StatCard extends StatelessWidget {
   final String label;
   final String value;
   final Color color;
+  final VoidCallback onTap;
 
   const _StatCard({
     required this.icon,
     required this.label,
     required this.value,
     required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 12,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                color: color.withValues(alpha: 0.1),
+              ),
+              child: Icon(
+                icon,
+                color: color,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1A2B48),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.info_outline, color: Color(0xFF64748B), size: 18),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ScoreChartCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final List<_ScoreSlice> slices;
+  final VoidCallback onTap;
+
+  const _ScoreChartCard({
+    required this.title,
+    required this.subtitle,
+    required this.slices,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF1A2B48),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.info_outline, size: 18, color: Color(0xFF64748B)),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Center(
+              child: SizedBox(
+                width: 180,
+                height: 180,
+                child: Stack(
+                  children: [
+                    CustomPaint(
+                      painter: _DonutChartPainter(slices: slices),
+                      size: const Size(180, 180),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            ...slices.map((slice) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _LegendItem(slice: slice),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BlindspotCard extends StatelessWidget {
+  final List<MapEntry<String, int>> categoryCounts;
+  final VoidCallback onHeaderTap;
+
+  const _BlindspotCard({
+    required this.categoryCounts,
+    required this.onHeaderTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final maxCount = categoryCounts.fold<int>(1, (max, entry) {
+      if (entry.value > max) {
+        return entry.value;
+      }
+      return max;
+    });
+
+    return Column(
+      children: [
+        InkWell(
+          onTap: onHeaderTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              color: Colors.white,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: const [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'My Blindspots',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF1A2B48),
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'How often each category appears in your reading history.',
+                        style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.info_outline, color: Color(0xFF64748B), size: 18),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        ...categoryCounts.map((entry) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _CategoryCountItem(
+              category: entry.key,
+              value: entry.value,
+              maxValue: maxCount,
+              onTap: () => _showAnalyticsInfo(
+                context,
+                title: entry.key,
+                description:
+                    'You have opened ${entry.value} article(s) in this category.',
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+}
+
+class _CategoryCountItem extends StatelessWidget {
+  final String category;
+  final int value;
+  final int maxValue;
+  final VoidCallback onTap;
+
+  const _CategoryCountItem({
+    required this.category,
+    required this.value,
+    required this.maxValue,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = maxValue <= 0 ? 0.0 : (value / maxValue).clamp(0.0, 1.0);
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  category,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF1A2B48),
+                  ),
+                ),
+                Text(
+                  '$value',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A2B48),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 8,
+                backgroundColor: const Color(0xFFE2E8F0),
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  Color(0xFF1A2B48),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyAnalyticsCard extends StatelessWidget {
+  final VoidCallback onStartBrowsing;
+
+  const _EmptyAnalyticsCard({
+    required this.onStartBrowsing,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         color: Colors.white,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 12,
-            offset: const Offset(0, 2),
+            offset: const Offset(0, 4),
           ),
         ],
       ),
-      padding: const EdgeInsets.all(16),
-      child: Row(
+      padding: const EdgeInsets.all(24),
+      child: Column(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color: color.withValues(alpha: 0.1),
-            ),
-            child: Icon(
-              icon,
-              color: color,
-              size: 24,
+          const Icon(
+            Icons.analytics_outlined,
+            size: 54,
+            color: Color(0xFF1A2B48),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            'No analytics yet',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF1A2B48),
             ),
           ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFF64748B),
-                  ),
+          const SizedBox(height: 8),
+          const Text(
+            'Start browsing articles to calculate your reading analytics.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              color: Color(0xFF64748B),
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: onStartBrowsing,
+              icon: const Icon(Icons.travel_explore),
+              label: const Text('Start Browsing'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1A2B48),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1A2B48),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ],
@@ -315,15 +558,9 @@ class _StatCard extends StatelessWidget {
 }
 
 class _LegendItem extends StatelessWidget {
-  final Color color;
-  final String label;
-  final String value;
+  final _ScoreSlice slice;
 
-  const _LegendItem({
-    required this.color,
-    required this.label,
-    required this.value,
-  });
+  const _LegendItem({required this.slice});
 
   @override
   Widget build(BuildContext context) {
@@ -334,21 +571,22 @@ class _LegendItem extends StatelessWidget {
           height: 12,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: color,
+            color: slice.color,
           ),
         ),
         const SizedBox(width: 10),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: Color(0xFF1A2B48),
+        Expanded(
+          child: Text(
+            slice.label,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF1A2B48),
+            ),
           ),
         ),
-        const Spacer(),
         Text(
-          value,
+          '${slice.value.toStringAsFixed(1)}%',
           style: const TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.bold,
@@ -360,111 +598,118 @@ class _LegendItem extends StatelessWidget {
   }
 }
 
-class _BarChartItem extends StatelessWidget {
-  final String category;
-  final int value;
-  final int maxValue;
+class _ScoreSlice {
+  final String label;
+  final double value;
+  final Color color;
 
-  const _BarChartItem({
-    required this.category,
+  const _ScoreSlice({
+    required this.label,
     required this.value,
-    required this.maxValue,
+    required this.color,
   });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              category,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: Color(0xFF1A2B48),
-              ),
-            ),
-            Text(
-              '$value',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1A2B48),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: value / maxValue,
-            minHeight: 8,
-            backgroundColor: const Color(0xFFE2E8F0),
-            valueColor: const AlwaysStoppedAnimation<Color>(
-              Color(0xFF1A2B48),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
-class DonutChartPainter extends CustomPainter {
+class _DonutChartPainter extends CustomPainter {
+  final List<_ScoreSlice> slices;
+
+  const _DonutChartPainter({required this.slices});
+
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2;
     const strokeWidth = 20.0;
+    final rect = Rect.fromCircle(center: center, radius: radius - strokeWidth / 2);
+    const fullCircle = 6.283185307179586;
+    final normalized = slices
+        .where((slice) => slice.value > 0)
+        .toList(growable: false);
 
-    // Paint for colors
-    final bluePaint = Paint()
-      ..color = Colors.blue
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth;
+    if (normalized.isEmpty) {
+      final fallbackPaint = Paint()
+        ..color = const Color(0xFFE2E8F0)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth;
+      canvas.drawArc(rect, -1.5708, fullCircle, false, fallbackPaint);
+      return;
+    }
 
-    final greyPaint = Paint()
-      ..color = const Color(0xFFB0B9C1)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth;
-
-    final redPaint = Paint()
-      ..color = Colors.red
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth;
-
-    // Draw arcs
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius - strokeWidth / 2),
-      -1.5708,
-      2.6389,
-      false,
-      bluePaint,
-    );
-
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius - strokeWidth / 2),
-      1.0681,
-      1.7593,
-      false,
-      greyPaint,
-    );
-
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius - strokeWidth / 2),
-      2.8274,
-      1.8849,
-      false,
-      redPaint,
-    );
+    var startAngle = -1.5708;
+    for (final slice in normalized) {
+      final sweep = (slice.value / 100) * fullCircle;
+      final paint = Paint()
+        ..color = slice.color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth;
+      canvas.drawArc(rect, startAngle, sweep, false, paint);
+      startAngle += sweep;
+    }
   }
 
   @override
-  bool shouldRepaint(DonutChartPainter oldDelegate) {
-    return false;
-  }
+  bool shouldRepaint(covariant _DonutChartPainter oldDelegate) =>
+      oldDelegate.slices != slices;
+}
+
+List<_ScoreSlice> _buildSentimentSlices(Map<String, double> map) {
+  return [
+    _ScoreSlice(
+      label: 'Optimistic',
+      value: map['optimistic'] ?? 0,
+      color: const Color(0xFF16A34A),
+    ),
+    _ScoreSlice(
+      label: 'Neutral',
+      value: map['neutral'] ?? 0,
+      color: const Color(0xFF64748B),
+    ),
+    _ScoreSlice(
+      label: 'Pessimistic',
+      value: map['pessimistic'] ?? 0,
+      color: const Color(0xFFDC2626),
+    ),
+  ];
+}
+
+List<_ScoreSlice> _buildPoliticalSlices(Map<String, double> map) {
+  return [
+    _ScoreSlice(
+      label: 'Leftist',
+      value: map['leftist'] ?? 0,
+      color: const Color(0xFF2563EB),
+    ),
+    _ScoreSlice(
+      label: 'Neutral',
+      value: map['neutral'] ?? 0,
+      color: const Color(0xFF64748B),
+    ),
+    _ScoreSlice(
+      label: 'Rightist',
+      value: map['rightist'] ?? 0,
+      color: const Color(0xFFF97316),
+    ),
+  ];
+}
+
+Future<void> _showAnalyticsInfo(
+  BuildContext context, {
+  required String title,
+  required String description,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (context) {
+      return AlertDialog(
+        title: Text(title),
+        content: Text(description),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      );
+    },
+  );
 }

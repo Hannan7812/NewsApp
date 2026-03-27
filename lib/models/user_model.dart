@@ -1,9 +1,12 @@
+import 'package:newsapp/models/analytics_model.dart';
+
 class User {
   final String userId;
   final String username;
   final String email;
   final String passwordHash;
   final ProfilePreferences profilePreferences;
+  final UserAnalytics analytics;
   final bool preferencesSet;
 
   User({
@@ -12,6 +15,7 @@ class User {
     required this.email,
     required this.passwordHash,
     required this.profilePreferences,
+    this.analytics = const UserAnalytics(),
     this.preferencesSet = false,
   });
 
@@ -21,6 +25,7 @@ class User {
     String? email,
     String? passwordHash,
     ProfilePreferences? profilePreferences,
+    UserAnalytics? analytics,
     bool? preferencesSet,
   }) {
     return User(
@@ -29,6 +34,7 @@ class User {
       email: email ?? this.email,
       passwordHash: passwordHash ?? this.passwordHash,
       profilePreferences: profilePreferences ?? this.profilePreferences,
+      analytics: analytics ?? this.analytics,
       preferencesSet: preferencesSet ?? this.preferencesSet,
     );
   }
