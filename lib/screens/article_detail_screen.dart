@@ -190,8 +190,7 @@ class ArticleDetailScreen extends StatelessWidget {
                           highlightDefinitions: activeHighlightDefinitions,
                         ),
                         const SizedBox(height: 14),
-                        _SectionCard(
-                          title: 'Article',
+                        _ArticleBodyCard(
                           content: currentArticle.displayBody,
                           highlightDefinitions: activeHighlightDefinitions,
                         ),
@@ -257,6 +256,113 @@ class _ArticleHeroImage extends StatelessWidget {
         Icons.article_outlined,
         size: 44,
         color: Colors.grey[500],
+      ),
+    );
+  }
+}
+
+class _ArticleBodyCard extends StatelessWidget {
+  final String content;
+  final List<_HighlightDefinition> highlightDefinitions;
+
+  const _ArticleBodyCard({
+    required this.content,
+    required this.highlightDefinitions,
+  });
+
+  List<String> _splitIntoParagraphs(String text) {
+    // Split by double newlines first (explicit paragraph breaks)
+    final doubleNewlineParts = text
+        .split(RegExp(r'\n{2,}'))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+
+    if (doubleNewlineParts.length > 1) {
+      return doubleNewlineParts;
+    }
+
+    // Otherwise split by single newlines
+    final lines = text
+        .split('\n')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+
+    if (lines.length > 1) {
+      return lines;
+    }
+
+    // Single block: split into sentence groups (every 3 sentences = 1 paragraph)
+    final sentences = text
+        .split(RegExp(r'(?<=[.!?])\s+'))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+
+    if (sentences.length <= 3) {
+      return [text.trim()];
+    }
+
+    final paragraphs = <String>[];
+    for (var i = 0; i < sentences.length; i += 3) {
+      final chunk = sentences
+          .sublist(i, (i + 3).clamp(0, sentences.length))
+          .join(' ');
+      paragraphs.add(chunk);
+    }
+    return paragraphs;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final paragraphs = _splitIntoParagraphs(content);
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        color: Colors.white,
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Article',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF1A2B48),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ...paragraphs.asMap().entries.map((entry) {
+            final index = entry.key;
+            final paragraph = entry.value;
+            final isFirst = index == 0;
+            final isLast = index == paragraphs.length - 1;
+
+            return Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 0.0 : 14.0),
+              child: _KeywordHighlightText(
+                content: paragraph,
+                definitions: highlightDefinitions,
+                baseStyle: TextStyle(
+                  fontSize: isFirst ? 15.5 : 14.5,
+                  color: isFirst
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFF374151),
+                  height: 1.75,
+                  fontWeight:
+                      isFirst ? FontWeight.w500 : FontWeight.w400,
+                  letterSpacing: 0.1,
+                ),
+              ),
+            );
+          }),
+        ],
       ),
     );
   }

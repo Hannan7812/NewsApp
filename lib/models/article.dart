@@ -1,3 +1,59 @@
+String _decodeHtmlEntities(String text) {
+  const namedEntities = <String, String>{
+    '&amp;': '&',
+    '&lt;': '<',
+    '&gt;': '>',
+    '&quot;': '"',
+    '&apos;': "'",
+    '&nbsp;': '\u00A0',
+    '&ndash;': '\u2013',
+    '&mdash;': '\u2014',
+    '&lsquo;': '\u2018',
+    '&rsquo;': '\u2019',
+    '&ldquo;': '\u201C',
+    '&rdquo;': '\u201D',
+    '&hellip;': '\u2026',
+    '&bull;': '\u2022',
+    '&middot;': '\u00B7',
+    '&copy;': '\u00A9',
+    '&reg;': '\u00AE',
+    '&trade;': '\u2122',
+    '&euro;': '\u20AC',
+    '&pound;': '\u00A3',
+    '&yen;': '\u00A5',
+    '&cent;': '\u00A2',
+    '&zwnj;': '\u200C',
+    '&zwj;': '\u200D',
+  };
+
+  var result = text;
+  for (final entry in namedEntities.entries) {
+    result = result.replaceAll(entry.key, entry.value);
+  }
+
+  // Numeric decimal entities &#NNNN;
+  result = result.replaceAllMapped(
+    RegExp(r'&#(\d+);'),
+    (match) {
+      final codePoint = int.tryParse(match.group(1)!);
+      if (codePoint == null) return match.group(0)!;
+      return String.fromCharCode(codePoint);
+    },
+  );
+
+  // Numeric hex entities &#xHHHH;
+  result = result.replaceAllMapped(
+    RegExp(r'&#[xX]([0-9a-fA-F]+);'),
+    (match) {
+      final codePoint = int.tryParse(match.group(1)!, radix: 16);
+      if (codePoint == null) return match.group(0)!;
+      return String.fromCharCode(codePoint);
+    },
+  );
+
+  return result;
+}
+
 class Article {
   final String id;
 
@@ -85,9 +141,9 @@ class Article {
       return parsed;
     }
 
-    final title = (map['title'] ?? '').toString().trim();
-    final summary = (map['summary'] ?? '').toString().trim();
-    final body = (map['body'] ?? '').toString().trim();
+    final title = _decodeHtmlEntities((map['title'] ?? '').toString().trim());
+    final summary = _decodeHtmlEntities((map['summary'] ?? '').toString().trim());
+    final body = _decodeHtmlEntities((map['body'] ?? '').toString().trim());
 
     return Article(
       id: (map['_id'] ?? '').toString().trim().isNotEmpty
@@ -120,6 +176,14 @@ class Article {
   String get displayTitle {
     final value = (title ?? '').trim();
     return value.isNotEmpty ? value : 'Untitled article';
+  }
+
+  int get wordCount {
+    final text = (body ?? '').trim().isNotEmpty
+        ? (body ?? '').trim()
+        : (summary ?? '').trim();
+    if (text.isEmpty) return 0;
+    return text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
   }
 
   String get displaySource {

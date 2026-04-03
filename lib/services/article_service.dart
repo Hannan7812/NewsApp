@@ -67,7 +67,7 @@ class ArticleService {
     return list
         .whereType<Map<String, dynamic>>()
         .map(Article.fromApi)
-        .where((article) => article.id.isNotEmpty)
+        .where((article) => article.id.isNotEmpty && article.wordCount >= 100)
         .toList();
   }
 
