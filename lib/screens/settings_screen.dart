@@ -34,6 +34,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return 'U';
   }
 
+  void _showAboutDialog() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: const Text('About The App'),
+          content: const Text(
+            'NewsApp helps you stay informed with a personalized news feed, '
+            'topic preferences, and a simple reading experience. It is built '
+            'to surface the stories that matter most to you in one place.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final firebaseUser = FirebaseAuth.instance.currentUser;
@@ -196,7 +221,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const SizedBox(height: 16),
                         // About
                         InkWell(
-                          onTap: () {},
+                          onTap: _showAboutDialog,
                           child: Row(
                             children: [
                               Container(
