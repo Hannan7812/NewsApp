@@ -59,6 +59,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  void _showLogoutConfirmation() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: const Text('Logout?'),
+          content: const Text(
+            'You will be signed out of your account. You can log back in anytime to continue using NewsApp.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                widget.onLogout?.call();
+              },
+              child: const Text('Logout'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final firebaseUser = FirebaseAuth.instance.currentUser;
@@ -305,7 +335,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           const SizedBox(height: 16),
                         // Logout
                         InkWell(
-                          onTap: widget.onLogout,
+                          onTap: _showLogoutConfirmation,
                           child: Row(
                             children: [
                               Container(
