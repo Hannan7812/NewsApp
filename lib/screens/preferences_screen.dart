@@ -183,94 +183,94 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
             ),
             const SizedBox(height: 32),
 
-            // Insights Display Options
-            const Text(
-              'Insights Display Options',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            CheckboxListTile(
-              title: const Text('Show Political Leaning Insights'),
-              value: _viewPoliticalLeaningInsight,
-              onChanged: (value) {
-                setState(() => _viewPoliticalLeaningInsight = value ?? true);
-              },
-            ),
-            CheckboxListTile(
-              title: const Text('Show Sentiment Insights'),
-              value: _viewSentimentInsight,
-              onChanged: (value) {
-                setState(() => _viewSentimentInsight = value ?? true);
-              },
-            ),
-            CheckboxListTile(
-              title: const Text('Show Article Summaries'),
-              value: _viewSummaryInsight,
-              onChanged: (value) {
-                setState(() => _viewSummaryInsight = value ?? true);
-              },
-            ),
-            const SizedBox(height: 32),
+            // // Insights Display Options
+            // const Text(
+            //   'Insights Display Options',
+            //   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            // ),
+            // const SizedBox(height: 16),
+            // CheckboxListTile(
+            //   title: const Text('Show Political Leaning Insights'),
+            //   value: _viewPoliticalLeaningInsight,
+            //   onChanged: (value) {
+            //     setState(() => _viewPoliticalLeaningInsight = value ?? true);
+            //   },
+            // ),
+            // CheckboxListTile(
+            //   title: const Text('Show Sentiment Insights'),
+            //   value: _viewSentimentInsight,
+            //   onChanged: (value) {
+            //     setState(() => _viewSentimentInsight = value ?? true);
+            //   },
+            // ),
+            // CheckboxListTile(
+            //   title: const Text('Show Article Summaries'),
+            //   value: _viewSummaryInsight,
+            //   onChanged: (value) {
+            //     setState(() => _viewSummaryInsight = value ?? true);
+            //   },
+            // ),
+            // const SizedBox(height: 32),
 
-            // Political Lean Preference
-            const Text(
-              'Preferred Political Leaning',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Choose which political perspectives you prefer to see:',
-              style: TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              children: ['Left', 'Neutral', 'Right', 'No Preference'].map((lean) {
-                final isSelected = _politicalLeanPreference == lean;
-                return FilterChip(
-                  label: Text(lean),
-                  selected: isSelected,
-                  onSelected: (selected) {
-                    setState(() => _politicalLeanPreference = lean);
-                  },
-                  selectedColor: const Color(0xFF1A2B48),
-                  labelStyle: TextStyle(
-                    color: isSelected ? Colors.white : Colors.black,
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 32),
+            // // Political Lean Preference
+            // const Text(
+            //   'Preferred Political Leaning',
+            //   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            // ),
+            // const SizedBox(height: 12),
+            // const Text(
+            //   'Choose which political perspectives you prefer to see:',
+            //   style: TextStyle(fontSize: 14, color: Colors.grey),
+            // ),
+            // const SizedBox(height: 16),
+            // Wrap(
+            //   spacing: 8,
+            //   children: ['Left', 'Neutral', 'Right', 'No Preference'].map((lean) {
+            //     final isSelected = _politicalLeanPreference == lean;
+            //     return FilterChip(
+            //       label: Text(lean),
+            //       selected: isSelected,
+            //       onSelected: (selected) {
+            //         setState(() => _politicalLeanPreference = lean);
+            //       },
+            //       selectedColor: const Color(0xFF1A2B48),
+            //       labelStyle: TextStyle(
+            //         color: isSelected ? Colors.white : Colors.black,
+            //       ),
+            //     );
+            //   }).toList(),
+            // ),
+            // const SizedBox(height: 32),
 
-            // Sentiment Preference
-            const Text(
-              'Preferred Sentiment',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Choose which tone you prefer in articles:',
-              style: TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              children: ['Optimistic', 'Neutral', 'Pessimistic', 'No Preference'].map((sentiment) {
-                final isSelected = _sentimentPreference == sentiment;
-                return FilterChip(
-                  label: Text(sentiment),
-                  selected: isSelected,
-                  onSelected: (selected) {
-                    setState(() => _sentimentPreference = sentiment);
-                  },
-                  selectedColor: const Color(0xFF1A2B48),
-                  labelStyle: TextStyle(
-                    color: isSelected ? Colors.white : Colors.black,
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 32),
+            // // Sentiment Preference
+            // const Text(
+            //   'Preferred Sentiment',
+            //   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            // ),
+            // const SizedBox(height: 12),
+            // const Text(
+            //   'Choose which tone you prefer in articles:',
+            //   style: TextStyle(fontSize: 14, color: Colors.grey),
+            // ),
+            // const SizedBox(height: 16),
+            // Wrap(
+            //   spacing: 8,
+            //   children: ['Optimistic', 'Neutral', 'Pessimistic', 'No Preference'].map((sentiment) {
+            //     final isSelected = _sentimentPreference == sentiment;
+            //     return FilterChip(
+            //       label: Text(sentiment),
+            //       selected: isSelected,
+            //       onSelected: (selected) {
+            //         setState(() => _sentimentPreference = sentiment);
+            //       },
+            //       selectedColor: const Color(0xFF1A2B48),
+            //       labelStyle: TextStyle(
+            //         color: isSelected ? Colors.white : Colors.black,
+            //       ),
+            //     );
+            //   }).toList(),
+            // ),
+            // const SizedBox(height: 32),
 
             // Continue Button
             if (_isInitializing)
