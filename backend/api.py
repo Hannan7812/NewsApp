@@ -1,21 +1,16 @@
-from __future__ import annotations
-
-from datetime import datetime
-from typing import Any, Dict, List
-import logging
-
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pymongo.collection import Collection
 from pymongo.errors import ConnectionFailure
+from typing import Any, Dict, List
+import logging
+import os
 
 from rss_ingestor import get_collection, load_config
-
 
 # ------------------ Logging Setup ------------------
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("newsapp")
-
 
 app = FastAPI(title="NewsApp Feed API", version="1.0.0")
 
