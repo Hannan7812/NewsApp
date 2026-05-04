@@ -2,12 +2,19 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any, Dict, List
+import logging
 
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pymongo.collection import Collection
+from pymongo.errors import ConnectionFailure
 
 from rss_ingestor import get_collection, load_config
+
+
+# ------------------ Logging Setup ------------------
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("newsapp")
 
 
 app = FastAPI(title="NewsApp Feed API", version="1.0.0")
@@ -22,6 +29,21 @@ app.add_middleware(
 )
 
 
+# ------------------ Startup DB Check ------------------
+@app.on_event("startup")
+def startup_db_check():
+    try:
+        collection = _get_articles_collection()
+        # Force actual DB connection
+        collection.database.client.admin.command("ping")
+        logger.info("✅ Database connection established successfully.")
+    except ConnectionFailure as e:
+        logger.error(f"❌ Database connection failed: {e}")
+    except Exception as e:
+        logger.error(f"⚠️ Unexpected error during DB connection: {e}")
+
+
+# ------------------ Helpers ------------------
 def _normalize_values(values: List[str]) -> List[str]:
     normalized: List[str] = []
     seen = set()
@@ -186,6 +208,7 @@ def _get_articles_collection() -> Collection:
     return get_collection(config)
 
 
+# ------------------ Routes ------------------
 @app.get("/health")
 def health() -> Dict[str, str]:
     return {"status": "ok"}
