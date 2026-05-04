@@ -5,6 +5,7 @@ from pymongo.errors import ConnectionFailure
 from typing import Any, Dict, List
 import logging
 import os
+from datetime import datetime
 
 from rss_ingestor import get_collection, load_config
 
