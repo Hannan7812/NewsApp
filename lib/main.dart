@@ -243,6 +243,9 @@ class _AppShellState extends State<AppShell> {
           username: _currentUsername ?? '',
           onPreferencesSet: _handlePreferencesSet,
           isFirstTime: !_isEditingPreferences,
+          onBack: _isEditingPreferences
+              ? () => setState(() => _currentScreen = 'settings')
+              : null,
         );
       case 'home':
         return HomeScreen(

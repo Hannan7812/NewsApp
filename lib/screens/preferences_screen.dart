@@ -8,12 +8,14 @@ class PreferencesScreen extends StatefulWidget {
   final String username;
   final Function(ProfilePreferences) onPreferencesSet;
   final bool isFirstTime;
+  final VoidCallback? onBack;
 
   const PreferencesScreen({
     super.key,
     required this.username,
     required this.onPreferencesSet,
     this.isFirstTime = true,
+    this.onBack,
   });
 
   @override
@@ -131,10 +133,23 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && widget.onBack != null) {
+          widget.onBack!();
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Preferences'),
-        automaticallyImplyLeading: true,
+        automaticallyImplyLeading: false,
+        leading: widget.onBack != null
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: widget.onBack,
+              )
+            : null,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -297,6 +312,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
             const SizedBox(height: 16),
           ],
         ),
+      ),
       ),
     );
   }
