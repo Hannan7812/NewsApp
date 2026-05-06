@@ -12,6 +12,7 @@ import 'package:newsapp/screens/explore_screen.dart';
 import 'package:newsapp/screens/article_detail_screen.dart';
 import 'package:newsapp/screens/analytics_screen.dart';
 import 'package:newsapp/screens/settings_screen.dart';
+import 'package:newsapp/screens/splash_screen.dart';
 import 'package:newsapp/widgets/bottom_navigation.dart';
 import 'package:newsapp/services/auth_service.dart';
 import 'package:newsapp/services/user_session_service.dart';
@@ -28,13 +29,26 @@ void main() async {
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  bool _showSplash = true;
+
+  void _handleSplashComplete() {
+    setState(() {
+      _showSplash = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Ground News',
+      title: 'News App',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF1A2B48),
@@ -43,7 +57,9 @@ class MyApp extends StatelessWidget {
         useMaterial3: true,
         fontFamily: 'Inter',
       ),
-      home: const AppShell(),
+      home: _showSplash
+          ? SplashScreen(onSplashComplete: _handleSplashComplete)
+          : const AppShell(),
       debugShowCheckedModeBanner: false,
     );
   }
