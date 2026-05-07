@@ -602,7 +602,7 @@ class _DetailedSignalCard extends StatelessWidget {
                       child: Text(
                         title,
                         style: const TextStyle(
-                          fontSize: 13,
+                          fontSize: 15,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF1A2B48),
                         ),
@@ -621,7 +621,7 @@ class _DetailedSignalCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 40),
           Center(
             child: _SignalDonut(
               slices: slices,

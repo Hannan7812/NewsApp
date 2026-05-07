@@ -90,7 +90,7 @@ def _serialize_article(doc: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _build_feed_pipeline(preferred_categories: List[str], limit: int) -> List[Dict[str, Any]]:
+def _build_feed_pipeline(preferred_categories: List[str], limit: int, offset: int) -> List[Dict[str, Any]]:
     pipeline: List[Dict[str, Any]] = [
         {
             "$addFields": {
@@ -185,6 +185,7 @@ def _build_feed_pipeline(preferred_categories: List[str], limit: int) -> List[Di
     pipeline.extend(
         [
             {"$sort": {"published_at": -1}},
+            {"$skip": offset},
             {"$limit": limit},
             {
                 "$project": {
@@ -214,9 +215,10 @@ def health() -> Dict[str, str]:
 def get_articles_feed(
     categories: List[str] = Query(default=[]),
     limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
 ) -> Dict[str, Any]:
     normalized_categories = _normalize_values(categories)
-    pipeline = _build_feed_pipeline(normalized_categories, limit)
+    pipeline = _build_feed_pipeline(normalized_categories, limit, offset)
 
     collection = _get_articles_collection()
     docs = list(collection.aggregate(pipeline))
@@ -224,5 +226,6 @@ def get_articles_feed(
     return {
         "count": len(docs),
         "categories_applied": normalized_categories,
+        "offset": offset,
         "articles": [_serialize_article(doc) for doc in docs],
     }

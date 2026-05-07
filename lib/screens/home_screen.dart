@@ -11,6 +11,8 @@ const Color _politicalLeftColor = Color(0xFF2563EB);
 const Color _politicalRightColor = Color(0xFFF97316);
 const Color _politicalNeutralColor = Color(0xFF64748B);
 
+enum _HomeRegionFilter { global, pakistan }
+
 class HomeScreen extends StatefulWidget {
   final Function(Article) onArticleClick;
   final VoidCallback? onOpenSettings;
@@ -26,8 +28,13 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const int _targetArticleCount = 20;
+  static const int _pageSize = 20;
+  static const int _maxPagesToScan = 10;
+
   late Future<List<Article>> _articlesFuture;
   late String _currentHomeFeedKey;
+  _HomeRegionFilter _selectedRegion = _HomeRegionFilter.global;
 
   @override
   void initState() {
@@ -63,25 +70,83 @@ class _HomeScreenState extends State<HomeScreen> {
     final preferredCategories =
         UserSessionService.currentPreferences?.preferredNewsCategories ??
             const <String>[];
-    return ArticleService.buildFeedKey(
+    final feedKey = ArticleService.buildFeedKey(
       preferredCategories: preferredCategories,
-      limit: 20,
+      limit: _pageSize,
     );
+    return '$feedKey|region=${_selectedRegion.name}';
   }
 
-  Future<List<Article>> _loadArticles({bool forceRefresh = false}) {
+  Future<List<Article>> _loadArticles({bool forceRefresh = false}) async {
     final preferredCategories =
         UserSessionService.currentPreferences?.preferredNewsCategories ??
             const <String>[];
-    return ArticleService.fetchFeedWithSessionCache(
-      preferredCategories: preferredCategories,
-      limit: 20,
-      forceRefresh: forceRefresh,
-    );
+    final matchedArticles = <Article>[];
+    final seenIds = <String>{};
+    var offset = 0;
+
+    for (var page = 0;
+        page < _maxPagesToScan && matchedArticles.length < _targetArticleCount;
+        page++) {
+      final pageArticles = await ArticleService.fetchFeedWithSessionCache(
+        preferredCategories: preferredCategories,
+        limit: _pageSize,
+        offset: offset,
+        forceRefresh: forceRefresh,
+      );
+
+      if (pageArticles.isEmpty) {
+        break;
+      }
+
+      for (final article in pageArticles) {
+        final matchesPakistan = ArticleService.isPakistanArticle(article);
+        final shouldInclude = _selectedRegion == _HomeRegionFilter.pakistan
+            ? matchesPakistan
+            : !matchesPakistan;
+
+        if (!shouldInclude) {
+          continue;
+        }
+
+        final identity = article.id.trim();
+        final dedupeKey = identity.isNotEmpty
+            ? identity
+            : '${article.link ?? ''}|${article.title ?? ''}|${article.publishedAt?.millisecondsSinceEpoch ?? ''}';
+        if (!seenIds.add(dedupeKey)) {
+          continue;
+        }
+
+        matchedArticles.add(article);
+        if (matchedArticles.length >= _targetArticleCount) {
+          break;
+        }
+      }
+
+      if (pageArticles.length < _pageSize) {
+        break;
+      }
+
+      offset += _pageSize;
+    }
+
+    return matchedArticles;
   }
 
   void _refreshHomeFeed() {
     setState(() {
+      _articlesFuture = _loadArticles(forceRefresh: true);
+    });
+  }
+
+  void _onRegionSelected(_HomeRegionFilter region) {
+    if (region == _selectedRegion) {
+      return;
+    }
+
+    setState(() {
+      _selectedRegion = region;
+      _currentHomeFeedKey = _currentPreferredFeedKey();
       _articlesFuture = _loadArticles(forceRefresh: true);
     });
   }
@@ -223,8 +288,32 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Row(
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Global'),
+                      selected: _selectedRegion == _HomeRegionFilter.global,
+                      onSelected: (_) =>
+                          _onRegionSelected(_HomeRegionFilter.global),
+                      selectedColor: const Color(0xFFDCE8FF),
+                    ),
+                    const SizedBox(width: 10),
+                    ChoiceChip(
+                      label: const Text('Pakistan'),
+                      selected: _selectedRegion == _HomeRegionFilter.pakistan,
+                      onSelected: (_) =>
+                          _onRegionSelected(_HomeRegionFilter.pakistan),
+                      selectedColor: const Color(0xFFDCE8FF),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
               sliver: SliverToBoxAdapter(
                 child: FutureBuilder<List<Article>>(
                   future: _articlesFuture,

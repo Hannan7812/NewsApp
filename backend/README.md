@@ -22,6 +22,7 @@ Query params:
 
 - `categories`: repeatable list (`?categories=Technology&categories=Health`)
 - `limit`: max articles to return (default `20`, max `100`)
+- `offset`: number of matched feed documents to skip before applying `limit` (default `0`)
 
 Filtering rule:
 
@@ -51,6 +52,8 @@ Feed example:
 
 ```bash
 curl "http://localhost:8000/articles/feed?categories=Technology&categories=Health&limit=20"
+
+curl "http://localhost:8000/articles/feed?categories=Technology&limit=20&offset=20"
 ```
 
 ## Behavior
